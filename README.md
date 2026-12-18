@@ -5,6 +5,27 @@
   <p><a href="#为什么做这个项目">为什么做这个项目</a> · <a href="#可以做什么">可以做什么</a> · <a href="#快速安装">快速安装</a> · <a href="#接口配置">接口配置</a> · <a href="#从源码构建">从源码构建</a></p>
 </div>
 
+<table>
+  <tr>
+    <th width="50%">处理前 · 原平台碎轴自动字幕逐行直译</th>
+    <th width="50%">处理后 · SubFlow 语义重断句与侧边栏双语对照</th>
+  </tr>
+  <tr>
+    <td><a href="docs/images/before-raw-fragmented.png"><img src="docs/images/before-raw-fragmented.png" alt="处理前画面：原平台按固定时长切碎的自动字幕在从句中间截断，逐行直译难以连贯阅读"></a></td>
+    <td><a href="docs/images/after-subflow-bilingual.png"><img src="docs/images/after-subflow-bilingual.png" alt="处理后画面：SubFlow 将零散字幕合并为完整自然句后再结合上下文翻译，右侧面板可对照原始轴与重组后的双语字幕"></a></td>
+  </tr>
+  <tr>
+    <th width="50%">本地音视频处理页 · 浏览器本地生成与多格式导出</th>
+    <th width="50%">字幕样式与高亮画面可读性实时预览</th>
+  </tr>
+  <tr>
+    <td><a href="docs/images/local-video-studio.png"><img src="docs/images/local-video-studio.png" alt="本地音视频处理页面，展示音频波形、双语时间轴列表与六种字幕格式导出按钮"></a></td>
+    <td><a href="docs/images/subtitle-style-preview.png"><img src="docs/images/subtitle-style-preview.png" alt="扩展设置页中的实时双语字幕样式与高亮背景可读性预览"></a></td>
+  </tr>
+</table>
+
+上图来自扩展实际运行界面。
+
 ## 为什么做这个项目
 
 日常观看海外技术访谈、公开课、播客录像或现场演出视频时，现有的字幕工具通常卡在三个地方：
