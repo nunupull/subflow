@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+.output/
+.wxt/
+dist/
+*.zip
+
+# Testing & coverage
+coverage/
+playwright-report/
+test-results/
+tests/e2e/screenshots/
+
+# Logs & temp
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Env & local secrets
+.env
+.env.local
+.env.*.local
+
+# Editor
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+
+# Local design & research notes
+docs/*.md

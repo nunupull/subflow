@@ -1,0 +1,263 @@
+:host {
+  all: initial;
+  color-scheme: dark;
+  font-family: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui,
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #f5f6fa;
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 锁定宿主盒模型，防止外部页面样式覆盖或把覆盖层挤出播放器画布 */
+:host([data-subflow-host='overlay']) {
+  display: block !important;
+  position: absolute !important;
+  top: 0px !important;
+  right: 0px !important;
+  bottom: 0px !important;
+  left: 0px !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0px !important;
+  padding: 0px !important;
+  border: 0px !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+  z-index: 900 !important;
+}
+
+:host([data-subflow-host='overlay'][data-subflow-fullscreen='true']) {
+  z-index: 2147483600 !important;
+}
+
+:host([data-subflow-host='overlay'][data-subflow-fixed-viewport='true']) {
+  position: fixed !important;
+  top: 0px !important;
+  left: 0px !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100vw !important;
+  height: 100vh !important;
+}
+
+:host([data-subflow-host='sidebar']) {
+  display: block !important;
+  position: fixed !important;
+  top: 0px !important;
+  right: 0px !important;
+  bottom: 0px !important;
+  left: 0px !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0px !important;
+  padding: 0px !important;
+  border: 0px !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+  z-index: 2147483645 !important;
+}
+
+:host([data-subflow-host='sidebar'][data-subflow-fullscreen='true']) {
+  position: fixed !important;
+  top: 0px !important;
+  left: 0px !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 2147483645 !important;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+button,
+input,
+textarea {
+  font-family: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: 1px;
+}
+
+/* 动效：克制丝滑 */
+@keyframes sf-spin-kf {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sf-pulse-kf {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes sf-live-kf {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55);
+  }
+  50% {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 5px rgba(52, 211, 153, 0);
+  }
+}
+
+@keyframes sf-indeterminate-kf {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.sf-spin {
+  animation: sf-spin-kf 900ms linear infinite;
+}
+
+.sf-pulse {
+  animation: sf-pulse-kf 1800ms ease-in-out infinite;
+}
+
+.sf-live-dot {
+  animation: sf-live-kf 1800ms ease-in-out infinite;
+}
+
+.sf-indeterminate {
+  animation: sf-indeterminate-kf 1400ms ease-in-out infinite;
+}
+
+/* 蓝光原盘 \fad(140, 90) 胶片级切句光学淡入 */
+@keyframes sf-bluray-cue-in {
+  0% {
+    opacity: 0.04;
+    transform: translateY(3px);
+    filter: blur(1.2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px);
+    filter: blur(0px);
+  }
+}
+
+.sf-bluray-cue-in {
+  animation: sf-bluray-cue-in 145ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 蓝光原盘 \kf 连续流光卡拉 OK 双层无损描边（底层锁定 stroke fill 黑边，顶层 ::after 纯字芯扫光且不污染 textContent） */
+.sf-bluray-kf-active {
+  position: relative;
+  display: inline-block;
+}
+
+.sf-bluray-kf-active::after {
+  content: attr(data-kf-text);
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  right: 0px;
+  bottom: 0px;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-text-stroke: 0px transparent;
+  text-shadow: none;
+  background-image: var(--sf-kf-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-spin,
+  .sf-pulse,
+  .sf-live-dot,
+  .sf-indeterminate,
+  .sf-bluray-cue-in {
+    animation: none;
+  }
+}
+
+/* 精致暗色细滚动条 */
+.sf-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.sf-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.sf-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sf-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.18);
+  border-radius: 9999px;
+}
+
+.sf-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.3);
+}
+
+/* 统一样式滑块（全 px） */
+.sf-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  outline: none;
+  cursor: pointer;
+}
+
+.sf-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #818cf8;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
+
+.sf-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #818cf8;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
