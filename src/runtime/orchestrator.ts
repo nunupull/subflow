@@ -14,15 +14,17 @@ import {
   mergeGlossaries,
 } from '@/core/intelligence';
 import {
+  computeTranscriptFingerprint,
   parseNativeCaptionPayload,
-  parseSrt,
-  parseWebVtt,
+  parseSubtitleText,
+  resolveTranscriptSourceHash,
   selectBestCaptionTrack,
   toTranscriptInput,
   type ParsedSubtitleResult,
 } from '@/core/parsers';
 import { segmentTranscript, StreamSegmenter } from '@/core/segmentation';
 import { translateCues } from '@/core/translation';
+import { hashFnv1aSync } from '@/core/utils/hash';
 import {
   buildBaseKey,
   buildTranslationKey,
@@ -51,6 +53,7 @@ import type {
   ExportedSubtitlePayload,
   ExtensionSettings,
   GlossaryEntry,
+  GlossaryItem,
   JobError,
   LlmCompleteOptions,
   LlmCompleteResult,
@@ -462,24 +465,117 @@ function reconstructTranscriptInputFromTrack(track: SubtitleTrack): TranscriptIn
     ...(c.words && c.words.length > 0 ? { words: c.words } : {}),
     ...(c.speaker ? { speaker: c.speaker } : {}),
   }));
-  const words = rawCues.flatMap((c) => c.words ?? []);
-  const hasWords = track.timingPrecision === 'word' && words.length > 0;
+  const nonEmptyRaw = rawCues.filter((c) => c.text.trim().length > 0);
+  const allHaveWords =
+    nonEmptyRaw.length > 0 && nonEmptyRaw.every((c) => c.words && c.words.length > 0);
+  const words = allHaveWords ? nonEmptyRaw.flatMap((c) => c.words ?? []) : [];
+  const hasWords = track.timingPrecision === 'word' && allHaveWords && words.length > 0;
+  const effectivePrecision = hasWords
+    ? 'word'
+    : track.timingPrecision === 'word'
+      ? 'cue'
+      : track.timingPrecision;
   return {
     videoKey: track.videoKey,
     language: track.sourceLang,
     origin: track.origin,
-    timingPrecision: hasWords
-      ? 'word'
-      : track.timingPrecision === 'word'
-        ? 'cue'
-        : track.timingPrecision,
+    timingPrecision: effectivePrecision,
     durationMs: track.durationMs,
-    sourceHash: track.sourceHash,
+    sourceHash:
+      track.sourceHash ??
+      computeTranscriptFingerprint({
+        origin: track.origin,
+        language: track.sourceLang,
+        timingPrecision: effectivePrecision,
+        cues: rawCues,
+        words: hasWords ? words : undefined,
+      }),
     ...(hasWords ? { words } : {}),
     cues: rawCues,
     isStreaming: false,
     title: track.title,
   };
+}
+
+function buildUserConfiguredGlossary(
+  settings: ExtensionSettings,
+  videoGlossary: VideoGlossary,
+): GlossaryItem[] {
+  const globalGlossary = settings.translation.enableGlossary
+    ? settings.translation.customGlossary
+    : [];
+  const userVideoEntries = videoGlossary.entries.filter(
+    (e) => Boolean(e.pinned) || e.autoExtracted === false,
+  );
+  return mergeGlossaries(globalGlossary, userVideoEntries);
+}
+
+function computeSegmentParamsSignature(
+  desiredMode: SegmentMode,
+  seg: ExtensionSettings['segmentation'],
+  llmProfile?: LlmProfile,
+): string {
+  if (desiredMode === 'native') {
+    return hashFnv1aSync(`seg:v2|mode=native|ver=${SEGMENT_VERSION}`);
+  }
+  const llmTag =
+    desiredMode === 'llm' && llmProfile ? `${llmProfile.id}:${llmProfile.model}` : 'rule';
+  return hashFnv1aSync(
+    [
+      'seg:v2',
+      `mode=${desiredMode}`,
+      `ver=${SEGMENT_VERSION}`,
+      `llm=${llmTag}`,
+      `gran=${seg.granularity}`,
+      `pause=${seg.pauseSplitMs}`,
+      `maxL=${seg.maxCharsLatin}`,
+      `maxC=${seg.maxCharsCjk}`,
+      `minD=${seg.minDurationMs}`,
+      `maxD=${seg.maxDurationMs}`,
+      `gap=${seg.minGapMs}`,
+      `disf=${Boolean(seg.cleanDisfluencies)}`,
+      `homo=${Boolean(seg.homophoneCorrection)}`,
+    ].join('|'),
+  );
+}
+
+function computeTranslationParamsSignature(params: {
+  enableTranslation: boolean;
+  targetLang: string;
+  providerId: string;
+  model: string;
+  refine: ExtensionSettings['refine'];
+  style: ExtensionSettings['translation']['style'];
+  customPromptHint: string;
+  userGlossary: ReadonlyArray<GlossaryItem>;
+}): string {
+  if (!params.enableTranslation) {
+    return 'trans:off';
+  }
+  const normTarget = normalizeLanguageCode(params.targetLang);
+  const refineEnabled = Boolean(params.refine.enabled);
+  const expertId = (params.refine.expertId || 'auto').trim() || 'auto';
+  const customExpertsTag = params.refine.customExperts
+    .map((e) => `${e.id}:${(e.urlPatterns ?? []).join(',')}:${hashFnv1aSync(e.systemPrompt)}`)
+    .join(';');
+  const glossaryTag = params.userGlossary
+    .map((g) => `${g.source.trim().toLowerCase()}=>${g.keepOriginal ? '@keep' : g.target.trim()}`)
+    .sort()
+    .join(';');
+  return hashFnv1aSync(
+    [
+      'trans:v2',
+      `pver=${PROMPT_VERSION}`,
+      `target=${normTarget}`,
+      `prov=${params.providerId}:${params.model}`,
+      `refine=${refineEnabled}`,
+      `expert=${expertId}`,
+      `cexp=${customExpertsTag}`,
+      `style=${params.style}`,
+      `hint=${params.customPromptHint.trim()}`,
+      `glos=${glossaryTag}`,
+    ].join('|'),
+  );
 }
 
 function toJobError(err: unknown, fallbackCode: ErrorCode = 'UNKNOWN'): JobError {
@@ -2044,7 +2140,21 @@ export class SubtitleOrchestrator {
     const title = session.videoContext?.title || input.title || videoKey;
     const sourceLang = normalizeLanguageCode(input.language || 'auto');
     const targetLang = normalizeLanguageCode(settings.translation.targetLang);
+    const effectiveSourceHash = resolveTranscriptSourceHash(input);
     const now = Date.now();
+
+    if (settings.cache.enabled) {
+      const prevTracks = await getTracksForVideo(videoKey);
+      for (const prev of prevTracks) {
+        if (
+          prev.origin === input.origin &&
+          ((prev.sourceHash && prev.sourceHash !== effectiveSourceHash) ||
+            (input.origin === 'imported' && prev.sourceHash !== effectiveSourceHash))
+        ) {
+          await deleteVideoCache(videoKey, prev.baseKey);
+        }
+      }
+    }
 
     // 1. 始终保留一份 native 基线轨，用于侧边栏「AI 字幕 vs 原始字幕」对比 Tab 及 SW 重启自愈恢复
     const nativeSeg = await segmentTranscript(input, { mode: 'native', signal });
@@ -2070,7 +2180,8 @@ export class SubtitleOrchestrator {
       timingPrecision: input.timingPrecision,
       segmentMode: 'native',
       segmentVersion: SEGMENT_VERSION,
-      sourceHash: input.sourceHash,
+      sourceHash: effectiveSourceHash,
+      segmentSignature: computeSegmentParamsSignature('native', settings.segmentation),
       durationMs: input.durationMs,
       coveredRanges: nativeRanges,
       isComplete: true,
@@ -2178,19 +2289,54 @@ export class SubtitleOrchestrator {
           })
         : undefined;
 
-    // 2. 断点续传复用：进入管线前读取 IndexedDB 已缓存的基底轨与 TranslationLayer（已译句零重复请求）
+    const videoGlossary = await getVideoGlossary(videoKey);
+    const globalGlossary = settings.translation.enableGlossary
+      ? settings.translation.customGlossary
+      : [];
+    const mergedGlossary = mergeGlossaries(globalGlossary, videoGlossary);
+    const userGlossary = buildUserConfiguredGlossary(settings, videoGlossary);
+    const desiredSegmentSignature = computeSegmentParamsSignature(
+      desiredMode,
+      settings.segmentation,
+      desiredMode === 'llm' ? effectiveProfile : undefined,
+    );
+    const translationSignature =
+      translateEnabled && effectiveProfile
+        ? computeTranslationParamsSignature({
+            enableTranslation: true,
+            targetLang,
+            providerId: effectiveProfile.id,
+            model: effectiveProfile.model,
+            refine: settings.refine,
+            style: settings.translation.style,
+            customPromptHint: settings.translation.customPromptHint,
+            userGlossary,
+          })
+        : undefined;
+
+    // 2. 断点续传复用：进入管线前读取 IndexedDB 已缓存的基底轨与 TranslationLayer（须校验来源、内容指纹与处理参数）
     let existingBaseCues: SegmentedCue[] | undefined;
     let existingEntries: Record<string, TranslationEntry> | undefined;
     if (settings.cache.enabled) {
       const cachedBase = await getBaseTrack(previewBaseKey);
+      const baseSourceMatches = cachedBase
+        ? cachedBase.sourceHash
+          ? cachedBase.sourceHash === effectiveSourceHash
+          : !cachedBase.isComplete && input.origin !== 'imported'
+        : false;
       if (
         cachedBase &&
         cachedBase.cues.length > 0 &&
-        (!cachedBase.sourceHash || !input.sourceHash || cachedBase.sourceHash === input.sourceHash)
+        cachedBase.origin === input.origin &&
+        normalizeLanguageCode(cachedBase.sourceLang) === sourceLang &&
+        cachedBase.timingPrecision === input.timingPrecision &&
+        cachedBase.segmentMode === desiredMode &&
+        baseSourceMatches &&
+        (!cachedBase.segmentSignature || cachedBase.segmentSignature === desiredSegmentSignature)
       ) {
         existingBaseCues = cachedBase.cues;
       }
-      if (previewTranslationKey) {
+      if (translateEnabled && existingBaseCues && previewTranslationKey) {
         const cachedLayer =
           (await getTranslationLayer(previewTranslationKey)) ??
           (await findBestTranslationForBase(
@@ -2199,17 +2345,25 @@ export class SubtitleOrchestrator {
             effectiveProfile?.id,
             effectiveProfile?.model,
           ));
-        if (cachedLayer && Object.keys(cachedLayer.entries).length > 0) {
+        if (
+          cachedLayer &&
+          Object.keys(cachedLayer.entries).length > 0 &&
+          normalizeLanguageCode(cachedLayer.targetLang) === targetLang &&
+          (!effectiveProfile ||
+            (cachedLayer.providerId === effectiveProfile.id &&
+              cachedLayer.model === effectiveProfile.model)) &&
+          (!cachedLayer.sourceHash || cachedLayer.sourceHash === effectiveSourceHash) &&
+          (cachedLayer.refineEnabled === undefined ||
+            cachedLayer.refineEnabled === settings.refine.enabled) &&
+          (cachedLayer.expertId === undefined ||
+            (cachedLayer.expertId || 'auto') === (settings.refine.expertId || 'auto')) &&
+          (!cachedLayer.translationSignature ||
+            cachedLayer.translationSignature === translationSignature)
+        ) {
           existingEntries = { ...cachedLayer.entries };
         }
       }
     }
-
-    const videoGlossary = await getVideoGlossary(videoKey);
-    const globalGlossary = settings.translation.enableGlossary
-      ? settings.translation.customGlossary
-      : [];
-    const mergedGlossary = mergeGlossaries(globalGlossary, videoGlossary);
 
     let persistChain = Promise.resolve();
     const enqueuePersist = (fn: () => Promise<void>): void => {
@@ -2303,7 +2457,8 @@ export class SubtitleOrchestrator {
             timingPrecision: input.timingPrecision,
             segmentMode: desiredMode,
             segmentVersion: SEGMENT_VERSION,
-            sourceHash: input.sourceHash,
+            sourceHash: effectiveSourceHash,
+            segmentSignature: desiredSegmentSignature,
             durationMs: input.durationMs,
             coveredRanges: meta.coveredRanges,
             isComplete: false,
@@ -2359,7 +2514,8 @@ export class SubtitleOrchestrator {
               timingPrecision: input.timingPrecision,
               segmentMode: desiredMode,
               segmentVersion: SEGMENT_VERSION,
-              sourceHash: input.sourceHash,
+              sourceHash: effectiveSourceHash,
+              segmentSignature: desiredSegmentSignature,
               durationMs: input.durationMs,
               coveredRanges: event.coveredRanges,
               isComplete: isAllDone,
@@ -2377,6 +2533,10 @@ export class SubtitleOrchestrator {
               providerId: effectiveProfile.id,
               model: effectiveProfile.model,
               promptVersion: PROMPT_VERSION,
+              sourceHash: effectiveSourceHash,
+              refineEnabled: settings.refine.enabled,
+              expertId: settings.refine.expertId,
+              translationSignature,
               entries: { ...event.allEntries },
               completedBatches: [],
               updatedAt: ts,
@@ -2461,7 +2621,12 @@ export class SubtitleOrchestrator {
       timingPrecision: input.timingPrecision,
       segmentMode: result.effectiveSegmentMode,
       segmentVersion: SEGMENT_VERSION,
-      sourceHash: input.sourceHash,
+      sourceHash: effectiveSourceHash,
+      segmentSignature: computeSegmentParamsSignature(
+        result.effectiveSegmentMode,
+        settings.segmentation,
+        result.effectiveSegmentMode === 'llm' ? effectiveProfile : undefined,
+      ),
       durationMs: input.durationMs,
       coveredRanges: result.coveredRanges,
       isComplete: true,
@@ -2480,6 +2645,10 @@ export class SubtitleOrchestrator {
         providerId: effectiveProfile.id,
         model: effectiveProfile.model,
         promptVersion: PROMPT_VERSION,
+        sourceHash: effectiveSourceHash,
+        refineEnabled: settings.refine.enabled,
+        expertId: settings.refine.expertId,
+        translationSignature,
         entries: result.entries,
         completedBatches: [],
         updatedAt: completedAt,
@@ -3595,13 +3764,18 @@ export class SubtitleOrchestrator {
       layer = await getTranslationLayer(translationKey);
     } else {
       const settings = await getSettings();
-      const llm = getActiveLlmProfile(settings);
-      layer = await findBestTranslationForBase(
-        baseKey,
-        settings.translation.targetLang,
-        llm?.id,
-        llm?.model,
-      );
+      if (settings.translation.enabled) {
+        const llm = getActiveLlmProfile(settings);
+        layer = await findBestTranslationForBase(
+          baseKey,
+          settings.translation.targetLang,
+          llm?.id,
+          llm?.model,
+        );
+      }
+    }
+    if (layer?.sourceHash && track.sourceHash && layer.sourceHash !== track.sourceHash) {
+      layer = undefined;
     }
     return {
       cues: mergeCuesWithTranslations(track.cues, layer?.entries),
@@ -3787,22 +3961,41 @@ export class SubtitleOrchestrator {
     if (!track) {
       throw new ProviderError({ code: 'NO_SUBTITLES', message: '未找到要导出的字幕轨道。' });
     }
-    const [settings, translations, glossary, videoGlossary, summary] = await Promise.all([
+    const [settings, rawTranslations, glossary, videoGlossary, summary] = await Promise.all([
       getSettings(),
       getTranslationsForBase(msg.baseKey),
       getGlossary(track.videoKey),
       getVideoGlossary(track.videoKey),
       getVideoSummary(track.videoKey),
     ]);
+    const translations = rawTranslations.filter(
+      (l) => !l.sourceHash || !track.sourceHash || l.sourceHash === track.sourceHash,
+    );
+    const allowImplicitTranslation = Boolean(
+      msg.translationKey || settings.translation.enabled || msg.content === 'translation-only',
+    );
+    const normTarget = normalizeLanguageCode(settings.translation.targetLang);
+    const activeLlm = getActiveLlmProfile(settings);
     const activeTranslation = msg.translationKey
       ? translations.find((l) => l.translationKey === msg.translationKey)
-      : translations[0];
+      : allowImplicitTranslation
+        ? (translations.find(
+            (l) =>
+              normalizeLanguageCode(l.targetLang) === normTarget &&
+              (!activeLlm || (l.providerId === activeLlm.id && l.model === activeLlm.model)) &&
+              (l.refineEnabled === undefined || l.refineEnabled === settings.refine.enabled) &&
+              (l.expertId === undefined ||
+                (l.expertId || 'auto') === (settings.refine.expertId || 'auto')),
+          ) ??
+          translations.find((l) => normalizeLanguageCode(l.targetLang) === normTarget) ??
+          translations[0])
+        : undefined;
 
     return exportSubtitles({
       format: msg.format,
       content: msg.content,
       track,
-      translations,
+      translations: allowImplicitTranslation ? translations : [],
       activeTranslation,
       glossary,
       videoGlossary,
@@ -3852,9 +4045,23 @@ export class SubtitleOrchestrator {
       return { baseKey: track.baseKey, videoKey: track.videoKey, cueCount: track.cues.length };
     }
 
-    const parsed = lowerName.endsWith('.srt') ? parseSrt(msg.rawText) : parseWebVtt(msg.rawText);
+    const parsed = parseSubtitleText(msg.rawText, msg.filename);
     const videoKey = msg.videoKey || `local:import-${Date.now().toString(36)}:main`;
     const lang = normalizeLanguageCode(msg.language || 'auto');
+    const input = toTranscriptInput({
+      videoKey,
+      language: lang,
+      origin: 'imported',
+      parsed,
+      title: msg.filename,
+    });
+    const effectiveSourceHash = resolveTranscriptSourceHash(input);
+    const prevTracks = await getTracksForVideo(videoKey);
+    for (const prev of prevTracks) {
+      if (prev.origin === 'imported' && prev.sourceHash !== effectiveSourceHash) {
+        await deleteVideoCache(videoKey, prev.baseKey);
+      }
+    }
     const now = Date.now();
     const baseKey = buildBaseKey({
       videoKey,
@@ -3885,6 +4092,7 @@ export class SubtitleOrchestrator {
       timingPrecision: parsed.timingPrecision,
       segmentMode: 'native',
       segmentVersion: SEGMENT_VERSION,
+      sourceHash: effectiveSourceHash,
       coveredRanges: cues.length > 0 ? [[cues[0].startMs, cues[cues.length - 1].endMs]] : [],
       isComplete: true,
       cues,
@@ -3897,13 +4105,6 @@ export class SubtitleOrchestrator {
     if (tabId !== undefined && msg.runAiPipeline) {
       const session = this.getOrCreateSession(tabId);
       const settings = await getSettings();
-      const input = toTranscriptInput({
-        videoKey,
-        language: lang,
-        origin: 'imported',
-        parsed,
-        title: msg.filename,
-      });
       this.abortCurrentJob(session);
       const ac = new AbortController();
       session.abortController = ac;
@@ -4420,26 +4621,112 @@ export class SubtitleOrchestrator {
           ? primaryProfile
           : (getFallbackLlmProfile(settings) ?? primaryProfile);
 
-      // 1. 优先命中 IndexedDB 本地缓存（同一本地文件二次拖入 <50ms 秒开）
+      const effectiveSourceHash = resolveTranscriptSourceHash(input);
+      const desiredMode: SegmentMode = !settings.segmentation.enabled
+        ? 'native'
+        : settings.segmentation.mode === 'llm' && !llmUsable
+          ? 'rule'
+          : settings.segmentation.mode;
+      const translateEnabled = Boolean(
+        settings.translation.enabled && llmUsable && llmBundle && effectiveProfile,
+      );
+
+      const videoGlossary = await getVideoGlossary(videoKey);
+      const globalGlossary = settings.translation.enableGlossary
+        ? settings.translation.customGlossary
+        : [];
+      const mergedGlossary = mergeGlossaries(globalGlossary, videoGlossary);
+      const userGlossary = buildUserConfiguredGlossary(settings, videoGlossary);
+      const desiredSegmentSignature = computeSegmentParamsSignature(
+        desiredMode,
+        settings.segmentation,
+        desiredMode === 'llm' ? effectiveProfile : undefined,
+      );
+      const translationSignature =
+        translateEnabled && effectiveProfile
+          ? computeTranslationParamsSignature({
+              enableTranslation: true,
+              targetLang,
+              providerId: effectiveProfile.id,
+              model: effectiveProfile.model,
+              refine: settings.refine,
+              style: settings.translation.style,
+              customPromptHint: settings.translation.customPromptHint,
+              userGlossary,
+            })
+          : undefined;
+
+      // 1. 优先命中 IndexedDB 本地缓存（须严格比对字幕来源、内容+时间轴指纹以及分段/翻译/精翻/专家参数）
       if (!msg.regenerate && settings.cache.enabled) {
-        const hit = await getBestTrackForVideo(videoKey, targetLang, {
-          excludeNativeBaseline: true,
-          preferredProviderId: effectiveProfile?.id,
-          preferredModel: effectiveProfile?.model,
+        const candidateTracks = await getTracksForVideo(videoKey);
+        const matchingTrack = candidateTracks.find((t) => {
+          if (!t.isComplete || t.cues.length === 0) return false;
+          if (t.origin !== input.origin) return false;
+          if (normalizeLanguageCode(t.sourceLang) !== sourceLang) return false;
+          if (t.timingPrecision !== input.timingPrecision) return false;
+          if (!t.sourceHash || t.sourceHash !== effectiveSourceHash) return false;
+          if (desiredMode === 'native') {
+            return t.segmentMode === 'native';
+          }
+          if (t.segmentMode === 'native') return false;
+          if (t.segmentSignature) {
+            return t.segmentSignature === desiredSegmentSignature;
+          }
+          return t.segmentMode === desiredMode;
         });
-        if (hit && hit.track.isComplete && hit.track.cues.length > 0) {
-          const merged = mergeCuesWithTranslations(hit.track.cues, hit.translationLayer?.entries);
-          const translatedDone = merged.filter((c) => c.translationStatus === 'done').length;
-          const needsTranslation =
-            settings.translation.enabled && llmUsable && translatedDone < merged.length;
-          if (!needsTranslation) {
+
+        if (matchingTrack) {
+          if (!translateEnabled) {
             await recordCacheHit();
             return {
-              track: hit.track,
-              cues: merged,
-              baseKey: hit.track.baseKey,
-              ...(hit.translationLayer ? { translationKey: hit.translationLayer.translationKey } : {}),
+              track: matchingTrack,
+              cues: mergeCuesWithTranslations(matchingTrack.cues, undefined),
+              baseKey: matchingTrack.baseKey,
             };
+          }
+
+          if (effectiveProfile && translationSignature) {
+            const layers = await getTranslationsForBase(matchingTrack.baseKey);
+            const matchingLayer = layers.find(
+              (l) =>
+                normalizeLanguageCode(l.targetLang) === targetLang &&
+                l.providerId === effectiveProfile.id &&
+                l.model === effectiveProfile.model &&
+                Boolean(l.sourceHash) &&
+                l.sourceHash === effectiveSourceHash &&
+                l.refineEnabled === settings.refine.enabled &&
+                (l.expertId || 'auto') === (settings.refine.expertId || 'auto') &&
+                Boolean(l.translationSignature) &&
+                l.translationSignature === translationSignature,
+            );
+            if (matchingLayer) {
+              const merged = mergeCuesWithTranslations(matchingTrack.cues, matchingLayer.entries);
+              const translatedDone = merged.filter((c) => c.translationStatus === 'done').length;
+              if (translatedDone >= merged.length) {
+                await recordCacheHit();
+                return {
+                  track: matchingTrack,
+                  cues: merged,
+                  baseKey: matchingTrack.baseKey,
+                  translationKey: matchingLayer.translationKey,
+                };
+              }
+            }
+          }
+        }
+      }
+
+      // 显式导入或同一来源字幕内容指纹变更时，清理该视频下同来源的旧基底轨与旧译文层，确保强制重新处理与彻底替换
+      if (settings.cache.enabled) {
+        const prevTracks = await getTracksForVideo(videoKey);
+        for (const prev of prevTracks) {
+          if (
+            prev.origin === input.origin &&
+            (Boolean(msg.regenerate) ||
+              (prev.sourceHash && prev.sourceHash !== effectiveSourceHash) ||
+              (input.origin === 'imported' && prev.sourceHash !== effectiveSourceHash))
+          ) {
+            await deleteVideoCache(videoKey, prev.baseKey);
           }
         }
       }
@@ -4467,7 +4754,8 @@ export class SubtitleOrchestrator {
         timingPrecision: input.timingPrecision,
         segmentMode: 'native',
         segmentVersion: SEGMENT_VERSION,
-        sourceHash: input.sourceHash,
+        sourceHash: effectiveSourceHash,
+        segmentSignature: computeSegmentParamsSignature('native', settings.segmentation),
         durationMs: input.durationMs,
         coveredRanges: nativeRanges,
         isComplete: true,
@@ -4477,15 +4765,6 @@ export class SubtitleOrchestrator {
         lastAccessedAt: now,
       };
       await putBaseTrack(nativeTrack);
-
-      const desiredMode: SegmentMode = !settings.segmentation.enabled
-        ? 'native'
-        : settings.segmentation.mode === 'llm' && !llmUsable
-          ? 'rule'
-          : settings.segmentation.mode;
-      const translateEnabled = Boolean(
-        settings.translation.enabled && llmUsable && llmBundle && effectiveProfile,
-      );
 
       if (desiredMode === 'native' && !translateEnabled) {
         const finalCues = mergeCuesWithTranslations(nativeTrack.cues);
@@ -4522,18 +4801,49 @@ export class SubtitleOrchestrator {
             })
           : undefined;
 
-      const existingLayer =
-        !msg.regenerate && previewTranslationKey
+      const rawExistingTrack =
+        !msg.regenerate && settings.cache.enabled ? await getBaseTrack(previewBaseKey) : undefined;
+      const existingTrackSourceMatches = rawExistingTrack
+        ? rawExistingTrack.sourceHash
+          ? rawExistingTrack.sourceHash === effectiveSourceHash
+          : !rawExistingTrack.isComplete && input.origin !== 'imported'
+        : false;
+      const existingTrack =
+        rawExistingTrack &&
+        rawExistingTrack.cues.length > 0 &&
+        rawExistingTrack.origin === input.origin &&
+        normalizeLanguageCode(rawExistingTrack.sourceLang) === sourceLang &&
+        rawExistingTrack.timingPrecision === input.timingPrecision &&
+        rawExistingTrack.segmentMode === desiredMode &&
+        existingTrackSourceMatches &&
+        (!rawExistingTrack.segmentSignature ||
+          rawExistingTrack.segmentSignature === desiredSegmentSignature)
+          ? rawExistingTrack
+          : undefined;
+
+      const rawExistingLayer =
+        !msg.regenerate &&
+        settings.cache.enabled &&
+        translateEnabled &&
+        existingTrack &&
+        previewTranslationKey
           ? await getTranslationLayer(previewTranslationKey)
           : undefined;
-      const existingTrack =
-        !msg.regenerate && settings.cache.enabled ? await getBaseTrack(previewBaseKey) : undefined;
-
-      const videoGlossary = await getVideoGlossary(videoKey);
-      const globalGlossary = settings.translation.enableGlossary
-        ? settings.translation.customGlossary
-        : [];
-      const mergedGlossary = mergeGlossaries(globalGlossary, videoGlossary);
+      const existingLayer =
+        rawExistingLayer &&
+        normalizeLanguageCode(rawExistingLayer.targetLang) === targetLang &&
+        (!effectiveProfile ||
+          (rawExistingLayer.providerId === effectiveProfile.id &&
+            rawExistingLayer.model === effectiveProfile.model)) &&
+        (!rawExistingLayer.sourceHash || rawExistingLayer.sourceHash === effectiveSourceHash) &&
+        (rawExistingLayer.refineEnabled === undefined ||
+          rawExistingLayer.refineEnabled === settings.refine.enabled) &&
+        (rawExistingLayer.expertId === undefined ||
+          (rawExistingLayer.expertId || 'auto') === (settings.refine.expertId || 'auto')) &&
+        (!rawExistingLayer.translationSignature ||
+          rawExistingLayer.translationSignature === translationSignature)
+          ? rawExistingLayer
+          : undefined;
 
       const result = await runInterleavedSubtitlePipeline(input, {
         segmentMode: desiredMode,
@@ -4633,7 +4943,12 @@ export class SubtitleOrchestrator {
         timingPrecision: input.timingPrecision,
         segmentMode: result.effectiveSegmentMode,
         segmentVersion: SEGMENT_VERSION,
-        sourceHash: input.sourceHash,
+        sourceHash: effectiveSourceHash,
+        segmentSignature: computeSegmentParamsSignature(
+          result.effectiveSegmentMode,
+          settings.segmentation,
+          result.effectiveSegmentMode === 'llm' ? effectiveProfile : undefined,
+        ),
         durationMs: input.durationMs,
         coveredRanges: result.coveredRanges,
         isComplete: true,
@@ -4652,6 +4967,10 @@ export class SubtitleOrchestrator {
           providerId: effectiveProfile.id,
           model: effectiveProfile.model,
           promptVersion: PROMPT_VERSION,
+          sourceHash: effectiveSourceHash,
+          refineEnabled: settings.refine.enabled,
+          expertId: settings.refine.expertId,
+          translationSignature,
           entries: result.entries,
           completedBatches: [],
           updatedAt: completedAt,

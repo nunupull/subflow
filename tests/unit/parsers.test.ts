@@ -188,8 +188,8 @@ describe('Bilibili parsers', () => {
 });
 
 describe('WebVTT / SRT / HLS parsers', () => {
-  it('parses WebVTT with NOTE blocks, speaker voice tags, and inline word timestamps', () => {
-    const vtt = `WEBVTT
+  it('parses full inline word-timestamp WebVTT as word-level and falls back mixed WebVTT to cue-level without losing per-cue words', () => {
+    const fullWordVtt = `WEBVTT
 
 NOTE this is ignored
 
@@ -197,19 +197,36 @@ NOTE this is ignored
 <v Alice>Hello <00:01.500><c>world</c> <00:02.200>today
 
 00:04.000 --> 00:06.000
-<b>Plain</b> line
+<b>Second</b> <00:05.000>line
 `;
-    const res = parseWebVtt(vtt);
-    expect(res.cues).toHaveLength(2);
-    expect(res.cues[0]).toMatchObject({
+    const fullRes = parseWebVtt(fullWordVtt);
+    expect(fullRes.cues).toHaveLength(2);
+    expect(fullRes.cues[0]).toMatchObject({
       startMs: 1000,
       endMs: 3500,
       speaker: 'Alice',
       text: 'Hello world today',
     });
-    expect(res.hasWordTimestamps).toBe(true);
-    expect(res.words.map((w) => w.startMs)).toEqual([1000, 1500, 2200]);
-    expect(res.cues[1].text).toBe('Plain line');
+    expect(fullRes.hasWordTimestamps).toBe(true);
+    expect(fullRes.timingPrecision).toBe('word');
+    expect(fullRes.words.map((w) => w.startMs)).toEqual([1000, 1500, 2200, 4000, 5000]);
+    expect(fullRes.cues[1].text).toBe('Second line');
+
+    const mixedVtt = `WEBVTT
+
+00:01.000 --> 00:03.500 align:start
+<v Alice>Hello <00:01.500><c>world</c> <00:02.200>today
+
+00:04.000 --> 00:06.000
+<b>Plain</b> line
+`;
+    const mixedRes = parseWebVtt(mixedVtt);
+    expect(mixedRes.cues).toHaveLength(2);
+    expect(mixedRes.cues[0].words?.map((w) => w.startMs)).toEqual([1000, 1500, 2200]);
+    expect(mixedRes.cues[1].text).toBe('Plain line');
+    expect(mixedRes.hasWordTimestamps).toBe(false);
+    expect(mixedRes.timingPrecision).toBe('cue');
+    expect(mixedRes.words).toEqual([]);
   });
 
   it('parses SRT and auto-detects format', () => {

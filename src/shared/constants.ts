@@ -780,8 +780,8 @@ export function createIdleJobState(tabId: number, videoKey = ''): SubtitleJobSta
 }
 
 const ORIGIN_PRIORITY: Record<SourceOrigin, number> = {
+  imported: 55,
   'native-manual': 50,
-  imported: 45,
   'asr-batch': 40,
   'native-asr': 30,
   'asr-stream': 20,

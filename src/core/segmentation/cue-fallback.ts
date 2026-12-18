@@ -11,6 +11,7 @@ import type {
   SegmentedCue,
   SegmentationGranularity,
   TimingPrecision,
+  TranscriptInput,
   VideoGlossary,
   WordToken,
 } from '../../shared/types';
@@ -22,6 +23,7 @@ import {
   isCjkLanguage,
   joinTokensText,
   measureDisplayWidth,
+  normalizeForAlignment,
 } from '../utils/text';
 import { segmentWordsWithLlm } from './llm-segmenter';
 import { applyReadabilityPostProcess } from './readability';
@@ -54,6 +56,144 @@ export interface CueFallbackOptions {
 }
 
 const EDGE_SNAP_THRESHOLD_MS = 650;
+
+/** 为缺少词级时间戳的单条 RawCue 在 [startMs, endMs] 区间内按字符权重合成词/句 Token */
+export function synthesizeWordsForRawCue(cue: RawCue): WordToken[] {
+  const cleaned = cue.text.trim();
+  if (!cleaned) return [];
+  const cueStart = Math.max(0, Math.round(cue.startMs));
+  const cueEnd = Math.max(cueStart + 80, Math.round(cue.endMs));
+  const span = cueEnd - cueStart;
+
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return [
+      {
+        text: cleaned,
+        startMs: cueStart,
+        endMs: cueEnd,
+        ...(cue.speaker ? { speaker: cue.speaker } : {}),
+      },
+    ];
+  }
+
+  const weights = parts.map((p) => Math.max(1, p.length));
+  const totalWeight = weights.reduce((acc, w) => acc + w, 0);
+  let cumWeight = 0;
+  const out: WordToken[] = [];
+
+  for (let i = 0; i < parts.length; i++) {
+    const ws = Math.round(cueStart + (span * cumWeight) / totalWeight);
+    cumWeight += weights[i];
+    const rawEnd =
+      i === parts.length - 1
+        ? cueEnd
+        : Math.round(cueStart + (span * cumWeight) / totalWeight);
+    const we = Math.max(ws + 40, Math.min(cueEnd, rawEnd));
+    out.push({
+      text: parts[i],
+      startMs: ws,
+      endMs: we,
+      hasLeadingSpace: i > 0,
+      ...(cue.speaker ? { speaker: cue.speaker } : {}),
+    });
+  }
+  return out;
+}
+
+/**
+ * 解析并补齐混合字幕轨的词级 Token 流：
+ * - 若整轨为纯词级且所有 RawCue 已被 input.words 覆盖，零拷贝原样返回 input.words；
+ * - 若为混合轨（部分 RawCue 含词级时间戳、部分普通 RawCue 无 words），自动为缺失词级的 RawCue 在其时间区间内合成 Token，绝不漏句。
+ */
+export function resolveHybridWordTokens(input: TranscriptInput): WordToken[] | undefined {
+  if (input.timingPrecision !== 'word') return undefined;
+  const rawWords = input.words ?? [];
+  const validCues =
+    input.cues && input.cues.length > 0
+      ? input.cues
+          .filter(
+            (c) =>
+              c &&
+              c.text.trim().length > 0 &&
+              Number.isFinite(c.startMs) &&
+              Number.isFinite(c.endMs),
+          )
+          .slice()
+          .sort((a, b) => a.startMs - b.startMs)
+      : [];
+
+  if (validCues.length === 0) {
+    return rawWords.length > 0 ? rawWords : undefined;
+  }
+
+  const anyCueHasWords = validCues.some((c) => c.words && c.words.length > 0);
+  if (rawWords.length === 0 && !anyCueHasWords) {
+    return undefined;
+  }
+
+  const usedWordIndices = new Set<number>();
+  const perCueTokens: WordToken[][] = [];
+  let hasUncoveredCue = false;
+
+  for (let ci = 0; ci < validCues.length; ci++) {
+    const cue = validCues[ci];
+    const nextCue = validCues[ci + 1];
+    const cueStart = Math.max(0, Math.round(cue.startMs));
+    const cueEnd = Math.max(cueStart + 80, Math.round(cue.endMs));
+    const cueNorm = normalizeForAlignment(cue.text);
+
+    const matched: WordToken[] = [];
+    const matchedIdx: number[] = [];
+    for (let wi = 0; wi < rawWords.length; wi++) {
+      if (usedWordIndices.has(wi)) continue;
+      const w = rawWords[wi];
+      const inBounds =
+        w.startMs >= cueStart - 5 &&
+        (w.startMs < cueEnd ||
+          (w.startMs === cueEnd && (!nextCue || nextCue.startMs > cueEnd)));
+      if (inBounds) {
+        matched.push(w);
+        matchedIdx.push(wi);
+      }
+    }
+
+    const coveredNorm = normalizeForAlignment(matched.map((w) => w.text).join(' '));
+    const isCovered =
+      matched.length > 0 &&
+      (!cueNorm ||
+        coveredNorm === cueNorm ||
+        (coveredNorm.length > 0 && coveredNorm.includes(cueNorm)));
+
+    if (isCovered) {
+      for (const idx of matchedIdx) usedWordIndices.add(idx);
+      perCueTokens.push(matched);
+    } else {
+      hasUncoveredCue = true;
+      if (cue.words && cue.words.length > 0) {
+        perCueTokens.push(cue.words.slice());
+      } else {
+        perCueTokens.push(synthesizeWordsForRawCue(cue));
+      }
+    }
+  }
+
+  if (!hasUncoveredCue && rawWords.length > 0) {
+    return rawWords;
+  }
+
+  const combined: WordToken[] = [];
+  for (let wi = 0; wi < rawWords.length; wi++) {
+    if (!usedWordIndices.has(wi)) {
+      combined.push(rawWords[wi]);
+    }
+  }
+  for (const group of perCueTokens) {
+    combined.push(...group);
+  }
+  combined.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+  return combined.length > 0 ? combined : undefined;
+}
 
 /** 将 RawCue 直接转为未经 AI 重断句的原始基线 SegmentedCue（供「原始字幕」对比 Tab） */
 export function rawCuesToNativeSegmented(

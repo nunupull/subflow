@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Verify & Package Chrome MV3 Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & unit tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build & verify release alignment
+        run: |
+          npm run build
+          node tests/e2e/verify.mjs --audit-only
+          npm run verify:release
+
+      - name: Package zip & SHA-256 checksum
+        id: pkg
+        run: |
+          VER=$(node -p "JSON.parse(require('fs').readFileSync('./package.json', 'utf8')).version")
+          ZIP_NAME="subflow-v${VER}-chrome-mv3.zip"
+          (cd .output/chrome-mv3 && zip -r "../../${ZIP_NAME}" .)
+          sha256sum "${ZIP_NAME}" > "${ZIP_NAME}.sha256"
+          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+          echo "ver=${VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload assets to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ steps.pkg.outputs.zip_name }}
+            ${{ steps.pkg.outputs.zip_name }}.sha256
+          generate_release_notes: false

@@ -47,8 +47,8 @@ import {
   toUiCueStatus,
 } from '@/shared/constants';
 import { exportSubtitles, sanitizeExportFilename } from '@/core/exporters';
+import { computeTranscriptFingerprint } from '@/core/parsers';
 import { findActiveCueIndex } from '@/core/utils/cue-search';
-import { hashFnv1aSync } from '@/core/utils/hash';
 import { stripTrailingSentencePeriod } from '@/core/utils/text';
 import {
   downloadTextFile,
@@ -487,23 +487,28 @@ export function StudioApp() {
           }
 
           setStatusMessage('正在执行 AI 智能重断句与上下文双语翻译…');
-          const fingerprint =
-            parsed.words.length > 0
-              ? parsed.words.map((w) => `${w.startMs}:${w.text}`).join('|')
-              : parsed.cues.map((c) => `${c.startMs}-${c.endMs}:${c.text}`).join('|');
+          const sourceLang =
+            settings.translation.sourceLang === 'auto' ? 'en' : settings.translation.sourceLang;
+          const words = parsed.words.length > 0 ? parsed.words : undefined;
+          const sourceHash = computeTranscriptFingerprint({
+            origin: 'imported',
+            language: sourceLang,
+            timingPrecision: parsed.timingPrecision,
+            cues: parsed.cues,
+            words,
+          });
 
           const input: TranscriptInput = {
             videoKey: targetVideoKey,
-            language:
-              settings.translation.sourceLang === 'auto' ? 'en' : settings.translation.sourceLang,
+            language: sourceLang,
             origin: 'imported',
             timingPrecision: parsed.timingPrecision,
             durationMs:
               durationMs > 0
                 ? durationMs
                 : (parsed.cues[parsed.cues.length - 1]?.endMs ?? undefined),
-            sourceHash: hashFnv1aSync(fingerprint),
-            words: parsed.words.length > 0 ? parsed.words : undefined,
+            sourceHash,
+            words,
             cues: parsed.cues,
             isStreaming: false,
             title: attachToLoadedMedia ? mediaTitle : parsed.title,
@@ -524,6 +529,7 @@ export function StudioApp() {
           }
 
           setTrack(pipeRes.data.track);
+          setTranslationLayer(undefined);
           setBaseKey(pipeRes.data.baseKey);
           setTranslationKey(pipeRes.data.translationKey);
           setCues(pipeRes.data.cues);
@@ -545,6 +551,8 @@ export function StudioApp() {
       setMediaKind(kind);
       setHasVideoFrames(kind === 'video');
       setMediaTitle(cleanTitle);
+      setTrack(undefined);
+      setTranslationLayer(undefined);
       setCues([]);
       setRawCues([]);
       setSummary(null);
@@ -595,6 +603,7 @@ export function StudioApp() {
               if (controller.signal.aborted) return;
               if (cuesRes.ok && cuesRes.data.cues.length > 0) {
                 setBaseKey(aiCached.baseKey);
+                setTranslationLayer(undefined);
                 setTranslationKey(undefined);
                 setCues(cuesRes.data.cues);
                 if (rawRes && rawRes.ok) {
@@ -718,21 +727,26 @@ export function StudioApp() {
         setPhase('segmenting');
         setStatusMessage('正在执行 AI 语义断句、词级时间轴对齐与上下文双语翻译…');
 
-        const fingerprint =
-          asrTranscript.words.length > 0
-            ? asrTranscript.words.map((w) => `${w.startMs}:${w.text}`).join('|')
-            : asrTranscript.cues.map((c) => `${c.startMs}-${c.endMs}:${c.text}`).join('|');
+        const resolvedLang =
+          asrTranscript.language ||
+          (settings.translation.sourceLang === 'auto' ? 'en' : settings.translation.sourceLang);
+        const asrWords = asrTranscript.words.length > 0 ? asrTranscript.words : undefined;
+        const sourceHash = computeTranscriptFingerprint({
+          origin: 'asr-batch',
+          language: resolvedLang,
+          timingPrecision: asrTranscript.timingPrecision,
+          cues: asrTranscript.cues,
+          words: asrWords,
+        });
 
         const transcriptInput: TranscriptInput = {
           videoKey: localVideoKey,
-          language:
-            asrTranscript.language ||
-            (settings.translation.sourceLang === 'auto' ? 'en' : settings.translation.sourceLang),
+          language: resolvedLang,
           origin: 'asr-batch',
           timingPrecision: asrTranscript.timingPrecision,
           durationMs: decoded.durationMs,
-          sourceHash: hashFnv1aSync(fingerprint),
-          words: asrTranscript.words.length > 0 ? asrTranscript.words : undefined,
+          sourceHash,
+          words: asrWords,
           cues: asrTranscript.cues,
           isStreaming: false,
           title: cleanTitle,
@@ -754,6 +768,7 @@ export function StudioApp() {
         }
 
         setTrack(pipeRes.data.track);
+        setTranslationLayer(undefined);
         setBaseKey(pipeRes.data.baseKey);
         setTranslationKey(pipeRes.data.translationKey);
         setCues(pipeRes.data.cues);

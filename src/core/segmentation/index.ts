@@ -17,7 +17,11 @@ import type {
   TranscriptInput,
   VideoGlossary,
 } from '../../shared/types';
-import { rawCuesToNativeSegmented, segmentRawCues } from './cue-fallback';
+import {
+  rawCuesToNativeSegmented,
+  resolveHybridWordTokens,
+  segmentRawCues,
+} from './cue-fallback';
 import { segmentWordsWithLlm } from './llm-segmenter';
 import { applyReadabilityPostProcess } from './readability';
 import { segmentWordsByRules } from './rule-segmenter';
@@ -60,7 +64,8 @@ export async function segmentTranscript(
   input: TranscriptInput,
   options: SegmentTranscriptOptions,
 ): Promise<SegmentTranscriptResult> {
-  const hasWords = Boolean(input.words && input.words.length > 0 && input.timingPrecision === 'word');
+  const effectiveWords = resolveHybridWordTokens(input);
+  const hasWords = Boolean(effectiveWords && effectiveWords.length > 0);
   const hasCues = Boolean(input.cues && input.cues.length > 0);
 
   if (options.mode === 'native') {
@@ -74,7 +79,7 @@ export async function segmentTranscript(
       return { cues: res.cues, effectiveMode: 'native', fallbackCount: 0 };
     }
     if (hasWords) {
-      const cues = segmentWordsByRules(input.words!, {
+      const cues = segmentWordsByRules(effectiveWords!, {
         language: input.language,
         granularity: options.granularity,
         maxCharsCjk: options.maxCharsCjk,
@@ -88,7 +93,7 @@ export async function segmentTranscript(
 
   if (hasWords) {
     if (options.mode === 'llm' && options.llmProvider) {
-      const res = await segmentWordsWithLlm(input.words!, {
+      const res = await segmentWordsWithLlm(effectiveWords!, {
         llmProvider: options.llmProvider,
         model: options.model,
         language: input.language,
@@ -124,7 +129,7 @@ export async function segmentTranscript(
     }
 
     const ruled = applyReadabilityPostProcess(
-      segmentWordsByRules(input.words!, {
+      segmentWordsByRules(effectiveWords!, {
         language: input.language,
         granularity: options.granularity,
         maxCharsCjk: options.maxCharsCjk,

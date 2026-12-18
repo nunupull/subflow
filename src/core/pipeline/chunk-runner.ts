@@ -36,7 +36,10 @@ import {
   buildVideoSemanticSkeleton,
   runSemanticPreFlight,
 } from '../refine/preflight';
-import { rawCuesToNativeSegmented } from '../segmentation/cue-fallback';
+import {
+  rawCuesToNativeSegmented,
+  resolveHybridWordTokens,
+} from '../segmentation/cue-fallback';
 import { alignSegmentedTextToWords } from '../segmentation/diff-align';
 import { buildPauseHintedText, buildSegmentationMessages } from '../segmentation/llm-segmenter';
 import { applyReadabilityPostProcess } from '../segmentation/readability';
@@ -995,9 +998,19 @@ export function runInterleavedSubtitlePipeline(
       throw new DOMException('Aborted', 'AbortError');
     }
 
-    const hasWords = Boolean(
-      input.words && input.words.length > 0 && input.timingPrecision === 'word',
+    const hasRawCues = Boolean(
+      input.cues &&
+        input.cues.some(
+          (c) =>
+            c &&
+            c.text.trim().length > 0 &&
+            Number.isFinite(c.startMs) &&
+            Number.isFinite(c.endMs),
+        ),
     );
+    const effectiveWords =
+      options.segmentMode === 'native' && hasRawCues ? undefined : resolveHybridWordTokens(input);
+    const hasWords = Boolean(effectiveWords && effectiveWords.length > 0);
     const sortedRawCues =
       !hasWords && input.cues && input.cues.length > 0
         ? input.cues
@@ -1057,7 +1070,7 @@ export function runInterleavedSubtitlePipeline(
     const glossaryTerms = mergedGlossary.map((g) => g.source);
 
     const tokensForPartition: WordToken[] = hasWords
-      ? input.words!
+      ? effectiveWords!
       : sortedRawCues.map((c) => ({
           text: c.text.trim(),
           startMs: Math.max(0, Math.round(c.startMs)),
@@ -1193,7 +1206,7 @@ export function runInterleavedSubtitlePipeline(
         });
       }
 
-      // 若 IndexedDB 断点续传传入的 existingBaseCues + existingEntries 已完整覆盖本分片且 100% 译完，直接无损继承（保留原 LLM 断句与 cueId）
+      // 若 IndexedDB 断点续传传入的 existingBaseCues + existingEntries 已完整覆盖本分片、文本完全一致且 100% 译完，直接无损继承（保留原 LLM 断句与 cueId）
       let inheritedCompletedCues: SegmentedCue[] | null = null;
       if (options.existingBaseCues && options.existingEntries && sliceTokens.length > 0) {
         const chunkStart = sliceTokens[0].startMs;
@@ -1202,8 +1215,14 @@ export function runInterleavedSubtitlePipeline(
           const mid = (c.startMs + c.endMs) / 2;
           return mid >= chunkStart - 250 && mid <= chunkEnd + 250;
         });
+        const sliceNormText = normalizeForAlignment(sliceTokens.map((t) => t.text).join(' '));
+        const inRangeNormText = normalizeForAlignment(
+          inRange.map((c) => c.rawText || c.text).join(' '),
+        );
         if (
           inRange.length > 0 &&
+          sliceNormText.length > 0 &&
+          inRangeNormText === sliceNormText &&
           inRange[0].startMs <= chunkStart + 2500 &&
           inRange[inRange.length - 1].endMs >= chunkEnd - 2500 &&
           inRange.every(

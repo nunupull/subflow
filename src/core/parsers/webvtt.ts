@@ -116,7 +116,7 @@ function parseTimedBlocks(input: string, prefix: 'vtt' | 'srt'): ParsedSubtitleR
 
   const cues: RawCue[] = [];
   const allWords: WordToken[] = [];
-  let hasInlineWords = false;
+  let cuesWithCompleteWords = 0;
 
   for (const rawBlock of blocks) {
     const lines = rawBlock
@@ -166,8 +166,12 @@ function parseTimedBlocks(input: string, prefix: 'vtt' | 'srt'): ParsedSubtitleR
 
     const inlineWords =
       prefix === 'vtt' ? extractInlineVttWords(bodyRaw, startMs, endMs, speaker) : undefined;
-    if (inlineWords && inlineWords.length > 0) {
-      hasInlineWords = true;
+    const inlineText = inlineWords ? sanitizeSubtitleText(inlineWords.map((w) => w.text).join(' ')) : '';
+    const hasCompleteCueWords = Boolean(
+      inlineWords && inlineWords.length > 0 && inlineText === text,
+    );
+    if (hasCompleteCueWords && inlineWords) {
+      cuesWithCompleteWords++;
       allWords.push(...inlineWords);
     }
 
@@ -177,18 +181,21 @@ function parseTimedBlocks(input: string, prefix: 'vtt' | 'srt'): ParsedSubtitleR
       endMs: Math.round(endMs),
       text,
       ...(speaker ? { speaker } : {}),
-      ...(inlineWords ? { words: inlineWords } : {}),
+      ...(inlineWords && inlineWords.length > 0 ? { words: inlineWords } : {}),
     });
   }
 
   cues.sort((a, b) => a.startMs - b.startMs);
   allWords.sort((a, b) => a.startMs - b.startMs);
 
+  // 仅当所有非空字幕条目的词级时间戳均完整时，才将整轨标为词级，避免混合 VTT 在分片阶段漏掉普通句
+  const hasFullWordTimestamps = cues.length > 0 && cuesWithCompleteWords === cues.length;
+
   return {
-    words: hasInlineWords ? allWords : [],
+    words: hasFullWordTimestamps ? allWords : [],
     cues,
-    hasWordTimestamps: hasInlineWords,
-    timingPrecision: hasInlineWords ? 'word' : 'cue',
+    hasWordTimestamps: hasFullWordTimestamps,
+    timingPrecision: hasFullWordTimestamps ? 'word' : 'cue',
   };
 }
 

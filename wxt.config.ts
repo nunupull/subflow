@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'wxt';
+import pkg from './package.json';
 
 const srcDir = fileURLToPath(new URL('./src', import.meta.url));
 
@@ -19,7 +20,7 @@ export default defineConfig({
     name: 'SubFlow AI 字幕',
     short_name: 'SubFlow',
     description: '无字幕视频识别、AI 智能断句与上下文双语字幕',
-    version: '1.0.0',
+    version: pkg.version,
     permissions: [
       'storage',
       'tabs',

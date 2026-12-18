@@ -30,5 +30,9 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 
-# Local design & research notes
+# Local design & research notes (keep tracked ADRs & workflow templates in docs/)
 docs/*.md
+!docs/decisions/
+!docs/decisions/*.md
+!docs/workflows/
+!docs/workflows/*.yml

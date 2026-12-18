@@ -150,6 +150,8 @@ export interface SubtitleTrack {
   segmentMode: SegmentMode;
   segmentVersion: number;
   sourceHash?: string;
+  /** 分段处理参数签名（用于校验断句模式与粒度等参数一致性） */
+  segmentSignature?: string;
   durationMs?: number;
   /** 已完成覆盖的视频时间区间（已合并排序；流式 Seek 后可能有多段） */
   coveredRanges: TimeRangeMs[];
@@ -169,6 +171,14 @@ export interface TranslationLayer {
   providerId: string;
   model: string;
   promptVersion: number;
+  /** 生成该译文层时对应的基底字幕内容与时间轴指纹 */
+  sourceHash?: string;
+  /** 生成该译文层时的 AI 精翻开关快照 */
+  refineEnabled?: boolean;
+  /** 生成该译文层时的领域专家 ID 快照 */
+  expertId?: AiExpertId;
+  /** 完整翻译处理参数签名（含 targetLang / provider / model / aiRefine / expertId / style / 词表） */
+  translationSignature?: string;
   entries: Record<string, TranslationEntry>;
   completedBatches: number[];
   updatedAt: number;

@@ -419,7 +419,11 @@ export function OptionsApp() {
             className="hidden md:block px-[6px] text-[11px]"
             style={{ color: 'var(--sf-text-3)' }}
           >
-            v1.0 · 纯浏览器本地优先
+            v
+            {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
+              ? chrome.runtime.getManifest().version
+              : '1.0.1'}{' '}
+            · 纯浏览器本地优先
           </div>
         </aside>
 

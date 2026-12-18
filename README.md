@@ -24,7 +24,7 @@
   </tr>
 </table>
 
-上图来自扩展实际运行界面。
+上图来自扩展实际运行界面。未配置 API Key 时，也可直接在设置页或本地处理页打开内置的离线演示页面，体验双语字幕、词级高亮、点词释义与多格式导出。
 
 ## 为什么做这个项目
 
@@ -57,13 +57,24 @@ SubFlow 存在的意义，是做一个**只专注于视频与本地音视频双�
 
 ## 快速安装
 
-适用于 **Chrome 116+** 或 **Microsoft Edge 116+**。从源码构建需要本机安装 Node.js 20+。
+适用于 **Chrome 116+** 或 **Microsoft Edge 116+**。
+
+### 方式一：直接下载预构建包（无需安装 Node.js）
+
+1. 前往 [GitHub Releases](https://github.com/nunupull/subflow/releases) 下载预构建扩展压缩包（如 `subflow-v1.0.1-chrome-mv3.zip`），解压到本地任意目录（解压后的目录内直接包含 `manifest.json`）。
+2. 在 Chrome 地址栏打开 `chrome://extensions`（Edge 打开 `edge://extensions`），开启右上角的「开发者模式」。
+3. 点击「加载已解压的扩展程序」，选择解压出来的目录即可完成安装。
+4. 打开扩展设置页填入翻译或语音识别接口密钥；未配置 API Key 时，也可直接打开内置离线演示页体验双语字幕与交互功能。
+
+### 方式二：从源码构建
+
+从源码构建需要本机安装 **Node.js 22.12+**（推荐 **Node.js 24 LTS**）。
 
 1. 克隆仓库并构建扩展目录：
    ```bash
    git clone https://github.com/nunupull/subflow.git
    cd subflow
-   npm install && npm run build
+   npm ci && npm run build
    ```
 2. 在 Chrome 地址栏打开 `chrome://extensions`（Edge 打开 `edge://extensions`），开启右上角的「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选择仓库下生成的 **`.output/chrome-mv3`** 文件夹。
@@ -148,7 +159,7 @@ companion/         可选的 Python 3.12+ 本地转写辅助脚本
 tests/             Vitest 单元测试与基于本地 Mock 服务的 Playwright 端到端测试
 ```
 
-在仓库根目录使用 Node.js 20+ 运行以下命令：
+在仓库根目录使用 Node.js 22.12+（推荐 Node.js 24 LTS）运行以下命令：
 
 ```bash
 npm install
