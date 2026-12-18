@@ -1,6 +1,6 @@
 # AGENTS.md — SubFlow 开发与长期维护规范
 
-本文件供后续接手维护的人类开发者与 AI 编程助手（Codex / Claude / Antigravity 等）阅读。开始任何修改前，请先读完本文件、`BACKLOG.md` 与 `RELEASE.md`。
+本文件供后续接手维护的人类开发者与 AI 编程助手（Codex / Claude / Gemini / Antigravity 等）阅读。开始任何修改或跨代升级前，请先阅读全项目统一规范 **[docs/ENGINEERING_CONSTITUTION.md](./docs/ENGINEERING_CONSTITUTION.md)**，再阅读本文件、`docs/decisions/`、`BACKLOG.md` 与 `RELEASE.md`。
 
 ## 1. 产品定位与禁止破坏的边界
 
@@ -48,3 +48,16 @@ SubFlow 是一个**只专注于网页视频与本地音视频双语字幕**的 C
 
 - **单任务开发指令**：
   > 本轮只处理我选定的这一项。先用最小样例复现问题并补回归测试，再完成最小修改，依次运行 `npm run typecheck`、`npm test`、`npm run build`、`node tests/e2e/verify.mjs --audit-only` 与 `npm run verify:release`，核对版本号与本地缓存升级兼容性。最后给出实际验证结果、未验证风险、三句话候选发布说明和回退办法。保留现有用户数据和无关修改。
+
+## 5. 面向新一代大模型的全面升级着手点
+
+当未来由能力更强的新一代模型（或原生多模态音视频模型）接手做系统性升级时，请遵循 `docs/ENGINEERING_CONSTITUTION.md` 第五节的接手协议，优先围绕以下四个模块化切入点演进：
+
+1. **强伴奏/多人对话场景的实时音频切分与多模态转写（`entrypoints/offscreen/`、`src/runtime/`、`src/core/asr/`）**：
+   - 着手点：在保留动态噪声底静音阈值（防止演唱会/背景音乐长段憋字）的基础上，接入新一代低延迟流式语音识别或端到端多模态音频模型，改善多人抢话、口音与专业术语识别准确率，并用离线音频/时间戳夹具量化评测首字延迟（TTFS）与切句自然度。
+2. **跨分片语义重断句与词级时间轴精准对齐（`src/core/segmentation/`、`src/core/pipeline/chunk-runner.ts`）**：
+   - 着手点：针对平台按固定时长切碎的自动字幕及混合词级/句级时间戳输入，建立多语种（英、日、法、西、中英混杂等）断句评测集，优化分片边界的滑动上下文衔接，消除跨分片断句截断与时间轴漂移。
+3. **超长视频（2 小时+）流式稳定性与缓存生命周期（`src/runtime/orchestrator.ts`、`src/storage/`）**：
+   - 着手点：优化长公开课与播客录像在任意拖动进度条（Seek）、前后台切换及网络波动时的播放点优先调度、内存回收与断点续译恢复，同时严格保留现有的来源+时间轴内容指纹校验机制。
+4. **多站点播放器全屏拓扑与电影级双语排版演进（`src/adapters/`、`entrypoints/`）**：
+   - 着手点：持续跟进主流视频平台 DOM 与全屏层级变动，在严守零 `rem`、零不安全 DOM 写入及自动过滤文章页静音装饰 `<video>` 的前提下，提升双语字幕在亮暗剧烈变化画面下的视觉可读性与交互顺畅度。

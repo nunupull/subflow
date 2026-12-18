@@ -32,6 +32,7 @@ Thumbs.db
 
 # Local design & research notes (keep tracked ADRs & workflow templates in docs/)
 docs/*.md
+!docs/ENGINEERING_CONSTITUTION.md
 !docs/decisions/
 !docs/decisions/*.md
 !docs/workflows/

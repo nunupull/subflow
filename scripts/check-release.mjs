@@ -54,7 +54,7 @@ if (fs.existsSync(manifestPath)) {
   );
 }
 
-const requiredDocs = ['AGENTS.md', 'ROADMAP.md', 'CHANGELOG.md', 'BACKLOG.md', 'RELEASE.md'];
+const requiredDocs = ['AGENTS.md', 'ROADMAP.md', 'CHANGELOG.md', 'BACKLOG.md', 'RELEASE.md', 'docs/ENGINEERING_CONSTITUTION.md'];
 for (const doc of requiredDocs) {
   const p = path.join(ROOT, doc);
   check(
