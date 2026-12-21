@@ -138,8 +138,8 @@ export interface ChunkCompletedEvent {
 }
 
 export interface InterleavedPipelineController {
-  /** 用户拖动进度条（Seek）时动态重排待派发队列，并在常规并发槽全忙时拉起至多 1 个抢占槽 */
-  reprioritize: (newPlayheadMs: number) => void;
+  /** 用户拖动进度条（Seek）或播放推进时动态重排待派发队列，并在常规并发槽全忙且紧邻播放点时拉起至多 1 个抢占槽 */
+  reprioritize: (newPlayheadMs: number, isExplicitSeek?: boolean) => void;
   /** 查看当前待派发分片索引顺序（便于测试断言与调试） */
   peekPendingChunkIndices: () => number[];
 }
@@ -938,6 +938,10 @@ class PlayheadPriorityChunkQueue {
     return this.order.filter((s) => !s.dispatched).map((s) => s.chunkIndex);
   }
 
+  public peekFirstPendingSlot(): PipelineChunkSlot | undefined {
+    return this.order.find((s) => !s.dispatched);
+  }
+
   public reprioritize(playheadMs: number): void {
     const safeMs = Number.isFinite(playheadMs) && playheadMs >= 0 ? playheadMs : 0;
     const pending = this.slots
@@ -980,11 +984,22 @@ export function runInterleavedSubtitlePipeline(
   let latestPlayheadMs = options.playheadMs ?? 0;
 
   const controller: InterleavedPipelineController = {
-    reprioritize(newPlayheadMs: number) {
+    reprioritize(newPlayheadMs: number, isExplicitSeek = true) {
       latestPlayheadMs = newPlayheadMs;
       if (!activeQueue) return;
       activeQueue.reprioritize(newPlayheadMs);
-      burstHook?.();
+      if (isExplicitSeek) {
+        burstHook?.();
+      } else {
+        const firstPending = activeQueue.peekFirstPendingSlot();
+        if (
+          firstPending &&
+          firstPending.endMs >= newPlayheadMs - 2_000 &&
+          firstPending.startMs <= newPlayheadMs + 14_000
+        ) {
+          burstHook?.();
+        }
+      }
     },
     peekPendingChunkIndices() {
       return activeQueue ? activeQueue.peekPendingIndices() : [];
@@ -1437,6 +1452,16 @@ export function runInterleavedSubtitlePipeline(
           ? prevChunk.currentBaseCues.slice(-2).map((c) => c.text)
           : [];
 
+        const isNearPlayhead =
+          slot.isSprint ||
+          (slot.endMs >= latestPlayheadMs - 2_000 && slot.startMs <= latestPlayheadMs + 32_000);
+        const effectiveChunkSegTimeoutMs =
+          options.chunkSegmentTimeoutMs !== undefined
+            ? chunkSegmentTimeoutMs
+            : isNearPlayhead
+              ? Math.min(chunkSegmentTimeoutMs, 6_800)
+              : chunkSegmentTimeoutMs;
+
         const llmSeg = await tryFastLlmSegmentChunk({
           slot,
           llmProvider: options.llmProvider,
@@ -1460,7 +1485,7 @@ export function runInterleavedSubtitlePipeline(
           glossaryTerms,
           basePrecision,
           previousContext: prevContext,
-          timeoutMs: chunkSegmentTimeoutMs,
+          timeoutMs: effectiveChunkSegTimeoutMs,
           callerSignal: options.signal,
         });
 

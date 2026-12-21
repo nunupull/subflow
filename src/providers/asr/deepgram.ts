@@ -205,16 +205,20 @@ export class DeepgramAsrProvider implements AsrProvider {
       const ws = protocols ? new this.WebSocketImpl(wsUrl, protocols) : new this.WebSocketImpl(wsUrl);
       ws.binaryType = 'arraybuffer';
 
-      // 维护流式音频累计时长 -> 视频时间轴的映射锚点
+      // 维护流式音频累计时长 -> 视频时间轴的映射锚点（区分真实 Seek 起点 epochStartAudioMs 与倍速/卡顿校准锚点）
       let sentAudioMs = 0;
+      let epochStartAudioMs = 0;
       let anchorAudioMs = 0;
       let anchorVideoMs = options.initialTimeline?.videoTimeMs ?? 0;
-      let playbackRate = options.initialTimeline?.playbackRate ?? 1;
+      let playbackRate =
+        options.initialTimeline?.playbackRate && options.initialTimeline.playbackRate > 0
+          ? options.initialTimeline.playbackRate
+          : 1;
       let epochId = options.initialTimeline?.epochId ?? 0;
 
       const mapAudioSecToVideoMs = (sec: number): number => {
-        const audioMs = sec * 1000;
-        const delta = Math.max(0, audioMs - anchorAudioMs);
+        const audioMs = Math.max(epochStartAudioMs, sec * 1000);
+        const delta = audioMs - anchorAudioMs;
         return Math.max(0, Math.round(anchorVideoMs + delta * playbackRate));
       };
 
@@ -231,16 +235,23 @@ export class DeepgramAsrProvider implements AsrProvider {
           ws.send(chunk as ArrayBuffer);
         },
         updateTimeline(event: TimelineSyncEvent): void {
+          const nextRate = event.playbackRate > 0 ? event.playbackRate : 1;
           if (event.epochId !== epochId) {
             epochId = event.epochId;
+            epochStartAudioMs = sentAudioMs;
             anchorAudioMs = sentAudioMs;
             anchorVideoMs = event.videoTimeMs;
-            playbackRate = event.playbackRate > 0 ? event.playbackRate : 1;
+            playbackRate = nextRate;
           } else {
-            // 更新倍速时平滑重设锚点
-            anchorAudioMs = sentAudioMs;
-            anchorVideoMs = event.videoTimeMs;
-            playbackRate = event.playbackRate > 0 ? event.playbackRate : 1;
+            // 同 epoch 常规 1s 心跳绝不无条件前推锚点，仅在真实倍速变更或缓冲漂移 > 650ms 时重锚（且保留有符号 delta 映射在途词）
+            const predictedVideoMs = anchorVideoMs + (sentAudioMs - anchorAudioMs) * playbackRate;
+            const rateChanged = Math.abs(nextRate - playbackRate) > 0.01;
+            const clockDrifted = Math.abs(event.videoTimeMs - predictedVideoMs) > 650;
+            if (rateChanged || clockDrifted) {
+              anchorAudioMs = sentAudioMs;
+              anchorVideoMs = event.videoTimeMs;
+            }
+            playbackRate = nextRate;
           }
         },
         keepAlive(): void {
@@ -338,10 +349,10 @@ export class DeepgramAsrProvider implements AsrProvider {
         const transcript = (alt.transcript ?? '').trim();
         const rawWords = Array.isArray(alt.words) ? alt.words : [];
 
-        // 若结果完全早于 Seek 锚点（过期回调），丢弃
+        // 若结果完全早于真实 Seek 起点（跨 epoch 过期回调），丢弃；绝不误丢同 epoch 内稍晚到达的正常识别分句
         if (rawWords.length > 0) {
           const lastWordSec = rawWords[rawWords.length - 1].end ?? 0;
-          if (lastWordSec * 1000 < anchorAudioMs - 200) {
+          if (lastWordSec * 1000 < epochStartAudioMs - 200) {
             return;
           }
         }

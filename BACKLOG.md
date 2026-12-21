@@ -9,9 +9,11 @@
 | SF-001 | 已发布 | 数据正确性 | 本地工作台给已有缓存的同一视频换入修订后的字幕文件时，处理轨与导出结果可能复用旧缓存 | 先导入字幕 A，再仅改一个词导入字幕 B（含关闭翻译与开启翻译两种状态），原始轨、处理轨与导出的 SRT/VTT 均反映字幕 B（`tests/unit/audit-regressions.test.ts`） | [v1.0.1](https://github.com/nunupull/subflow/releases/tag/v1.0.1) |
 | SF-002 | 已发布 | 字幕解析与分片 | 混合内联词级时间戳与普通句的 WebVTT 被整轨标为词级，导致分片阶段漏掉无内联时间戳的普通句 | 使用 `Hello <00:01.000>world!` + `Goodbye.` 最小 `mixed.vtt` 样例同时验证 `parseWebVtt` 与 `chunk-runner` 输出，两句均完整保留（`tests/unit/audit-regressions.test.ts`） | [v1.0.1](https://github.com/nunupull/subflow/releases/tag/v1.0.1) |
 | SF-003 | 已发布 | 构建与发布 | 修正 Node.js `>=22.12.0` 环境声明与免构建 ZIP 安装说明，建立单源版本号校验及 GitHub Actions CI / Release 工作流 | Node 24 环境下 `npm ci`、`typecheck`、`test`、`build`、`verify.mjs --audit-only` 与 `verify:release` 全部通过，产物附 SHA-256 校验文件 | [v1.0.1](https://github.com/nunupull/subflow/releases/tag/v1.0.1) |
-| SF-004 | 待验证 | 长视频稳定性 | 观看 60 分钟以上视频并连续快速拖动进度条时，观察抢占并发池在模型接口偶发 `429` 限流下的分片补齐表现 | 构造长视频多次 Seek + 注入间歇性 `429` 响应的测试场景，确认当前播放位置优先恢复且无永久停留在未译状态的分片 | 候选 v1.0.2 |
+| SF-007 | 已发布 | 字幕同步与衔接 | 观看视频时偶发上一句字幕结束后下一句未及时接上（含实时转写 1 秒心跳误丢滞后词、流式异步断句窗口空白、正常语速句间换气闪烁及分片交界接力延迟） | 流式心跳 `300ms～2.5s` 往返词零丢包、异步 `flush` 期间快照持续可见、连续对白 `<= 620ms` 换气间隙平滑桥接且间奏不拖尾（`tests/unit/subtitle-sync-handoff.test.ts`） | [v1.0.2](https://github.com/nunupull/subflow/releases/tag/v1.0.2) |
+| SF-008 | 已发布 | 界面细节 | 弹窗与设置页中 DeepSeek 等模型服务商徽标手绘图形粗糙失真 | 7 个预设模型服务商图标全部替换为官方标准矢量路径并通过渲染校验（`tests/unit/subtitle-sync-handoff.test.ts`） | [v1.0.2](https://github.com/nunupull/subflow/releases/tag/v1.0.2) |
+| SF-004 | 待验证 | 长视频稳定性 | 观看 60 分钟以上视频并连续快速拖动进度条时，观察抢占并发池在模型接口偶发 `429` 限流下的分片补齐表现 | 构造长视频多次 Seek + 注入间歇性 `429` 响应的测试场景，确认当前播放位置优先恢复且无永久停留在未译状态的分片 | 候选 v1.0.3 |
 | SF-005 | 待验证 | 断句质量 | 收集双人或多人技术播客在快速接话且无 `<v Speaker>` 标签时的跨人合句样本 | 基于真实字幕片段建立最小测试夹具，在不拆碎常规单人从句的前提下降低问答连句比例 | 候选 v1.1.0 |
-| SF-006 | 待验证 | 升级保护 | 为 `IndexedDB`（`subflow_ai_subtitle_db`）补充跨版本覆盖升级的旧记录读取、LRU 淘汰与置顶保留专项测试 | 预置旧版结构轨道与置顶术语后执行读写和 LRU 清理，置顶轨道与用户自定义术语零丢失 | 候选 v1.0.2 |
+| SF-006 | 待验证 | 升级保护 | 为 `IndexedDB`（`subflow_ai_subtitle_db`）补充跨版本覆盖升级的旧记录读取、LRU 淘汰与置顶保留专项测试 | 预置旧版结构轨道与置顶术语后执行读写和 LRU 清理，置顶轨道与用户自定义术语零丢失 | 候选 v1.0.3 |
 
 ## 新增用户反馈记录模板
 

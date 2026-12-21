@@ -116,6 +116,7 @@ export class StreamSegmenter {
   private pendingTokens: WordToken[] = [];
   private pendingPrecision: TimingPrecision = 'word';
   private tentativeCue: SegmentedCue | null = null;
+  private inFlightFlushes = new Map<number, { epochId: number; cues: SegmentedCue[] }>();
   private coveredRanges: TimeRangeMs[] = [];
   private options: StreamSegmenterOptions;
   private seqCounter = 0;
@@ -254,108 +255,120 @@ export class StreamSegmenter {
       return { newlyFinalized: [], snapshot: this.getSnapshot(false) };
     }
 
-    // 先消费缓冲区，避免并发 flush 重复提交
+    // 先消费缓冲区，避免并发 flush 重复提交；同时挂载 1ms 规则预断句占位快照，消除异步 LLM 断句期间的屏幕字幕真空黑洞
     this.pendingTokens = remaining;
     const precision = this.pendingPrecision;
     const seq = ++this.seqCounter;
+    const inFlightPlaceholder = this.ruleSegmentSlice(
+      toCommit,
+      precision,
+      'pending',
+      `flushing-${flushEpoch}-${seq}`,
+    );
+    this.inFlightFlushes.set(seq, { epochId: flushEpoch, cues: inFlightPlaceholder });
 
     let committedCues: SegmentedCue[];
     const shouldUseLlm =
       Boolean(options.useLlm && options.llmProvider) && toCommit.length >= 4;
 
-    if (shouldUseLlm && options.llmProvider) {
-      const flushTimeoutMs = Math.max(100, options.llmTimeoutMs ?? DEFAULT_STREAM_FLUSH_LLM_TIMEOUT_MS);
-      const flushAbort = new AbortController();
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let onOuterAbort: (() => void) | undefined;
+    try {
+      if (shouldUseLlm && options.llmProvider) {
+        const flushTimeoutMs = Math.max(100, options.llmTimeoutMs ?? DEFAULT_STREAM_FLUSH_LLM_TIMEOUT_MS);
+        const flushAbort = new AbortController();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let onOuterAbort: (() => void) | undefined;
 
-      const timeoutRace = new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => {
-          const timeoutErr = new DOMException('Stream flush LLM segmentation timeout', 'TimeoutError');
-          flushAbort.abort(timeoutErr);
-          reject(timeoutErr);
-        }, flushTimeoutMs);
+        const timeoutRace = new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            const timeoutErr = new DOMException('Stream flush LLM segmentation timeout', 'TimeoutError');
+            flushAbort.abort(timeoutErr);
+            reject(timeoutErr);
+          }, flushTimeoutMs);
 
-        if (options.signal) {
-          if (options.signal.aborted) {
-            if (timer !== undefined) clearTimeout(timer);
-            const abortErr = new DOMException('Aborted', 'AbortError');
-            flushAbort.abort(abortErr);
-            reject(abortErr);
-            return;
+          if (options.signal) {
+            if (options.signal.aborted) {
+              if (timer !== undefined) clearTimeout(timer);
+              const abortErr = new DOMException('Aborted', 'AbortError');
+              flushAbort.abort(abortErr);
+              reject(abortErr);
+              return;
+            }
+            onOuterAbort = () => {
+              if (timer !== undefined) clearTimeout(timer);
+              const abortErr = new DOMException('Aborted', 'AbortError');
+              flushAbort.abort(abortErr);
+              reject(abortErr);
+            };
+            options.signal.addEventListener('abort', onOuterAbort, { once: true });
           }
-          onOuterAbort = () => {
-            if (timer !== undefined) clearTimeout(timer);
-            const abortErr = new DOMException('Aborted', 'AbortError');
-            flushAbort.abort(abortErr);
-            reject(abortErr);
-          };
-          options.signal.addEventListener('abort', onOuterAbort, { once: true });
-        }
-      });
+        });
 
-      try {
-        const recentContext = this.finalizedCues.slice(-2).map((c) => c.text);
-        const res = await Promise.race([
-          segmentWordsWithLlm(toCommit, {
-            llmProvider: options.llmProvider,
-            model: options.model,
-            language: this.options.language,
-            title: options.title,
-            granularity: this.options.granularity,
-            pauseSplitMs: this.options.pauseSplitMs,
-            maxCharsCjk: this.options.maxCharsCjk,
-            maxCharsLatin: this.options.maxCharsLatin,
-            minGapMs: this.options.minGapMs,
-            baseTimingPrecision: precision,
-            previousContext: recentContext,
-            maxRetries: 0, // 流式低延迟：失败或超时立即 1ms 降级规则断句
-            signal: flushAbort.signal,
-          }),
-          timeoutRace,
-        ]);
-        committedCues = res.cues;
-      } catch {
+        try {
+          const recentContext = this.finalizedCues.slice(-2).map((c) => c.text);
+          const res = await Promise.race([
+            segmentWordsWithLlm(toCommit, {
+              llmProvider: options.llmProvider,
+              model: options.model,
+              language: this.options.language,
+              title: options.title,
+              granularity: this.options.granularity,
+              pauseSplitMs: this.options.pauseSplitMs,
+              maxCharsCjk: this.options.maxCharsCjk,
+              maxCharsLatin: this.options.maxCharsLatin,
+              minGapMs: this.options.minGapMs,
+              baseTimingPrecision: precision,
+              previousContext: recentContext,
+              maxRetries: 0, // 流式低延迟：失败或超时立即 1ms 降级规则断句
+              signal: flushAbort.signal,
+            }),
+            timeoutRace,
+          ]);
+          committedCues = res.cues;
+        } catch {
+          committedCues = this.ruleSegmentSlice(toCommit, precision, 'finalized', `sf${seq}`);
+        } finally {
+          if (timer !== undefined) clearTimeout(timer);
+          if (options.signal && onOuterAbort) {
+            options.signal.removeEventListener('abort', onOuterAbort);
+          }
+        }
+      } else {
         committedCues = this.ruleSegmentSlice(toCommit, precision, 'finalized', `sf${seq}`);
-      } finally {
-        if (timer !== undefined) clearTimeout(timer);
-        if (options.signal && onOuterAbort) {
-          options.signal.removeEventListener('abort', onOuterAbort);
-        }
       }
-    } else {
-      committedCues = this.ruleSegmentSlice(toCommit, precision, 'finalized', `sf${seq}`);
+
+      // 原时间戳属于有效识别结果，只要非空即可安全归档，并在同一同步微任务内原子卸载 inFlight 占位句
+      const normalized = applyReadabilityPostProcess(committedCues, {
+        language: this.options.language,
+        granularity: this.options.granularity,
+        maxCharsCjk: this.options.maxCharsCjk,
+        maxCharsLatin: this.options.maxCharsLatin,
+        minGapMs: this.options.minGapMs,
+      }).map((c, idx) => ({
+        ...c,
+        id: `st-${flushEpoch}-${seq}-${idx}-${shortHashSync(`${c.startMs}:${c.text}`, 6)}`,
+        stability: 'finalized' as const,
+      }));
+
+      this.inFlightFlushes.delete(seq);
+
+      if (normalized.length > 0) {
+        this.finalizedCues.push(...normalized);
+        this.finalizedCues.sort((a, b) => a.startMs - b.startMs);
+        this.reindexFinalized();
+        this.coveredRanges = addRange(
+          this.coveredRanges,
+          [toCommit[0].startMs, toCommit[toCommit.length - 1].endMs],
+          500,
+        );
+      }
+
+      return {
+        newlyFinalized: normalized,
+        snapshot: this.getSnapshot(false),
+      };
+    } finally {
+      this.inFlightFlushes.delete(seq);
     }
-
-    // 若异步等待期间发生了 Seek reset，丢弃或仍按原时间戳写入 finalized？
-    // 原时间戳属于旧位置有效识别结果，只要非空即可安全归档（不影响新 epoch 的 pending）
-    const normalized = applyReadabilityPostProcess(committedCues, {
-      language: this.options.language,
-      granularity: this.options.granularity,
-      maxCharsCjk: this.options.maxCharsCjk,
-      maxCharsLatin: this.options.maxCharsLatin,
-      minGapMs: this.options.minGapMs,
-    }).map((c, idx) => ({
-      ...c,
-      id: `st-${flushEpoch}-${seq}-${idx}-${shortHashSync(`${c.startMs}:${c.text}`, 6)}`,
-      stability: 'finalized' as const,
-    }));
-
-    if (normalized.length > 0) {
-      this.finalizedCues.push(...normalized);
-      this.finalizedCues.sort((a, b) => a.startMs - b.startMs);
-      this.reindexFinalized();
-      this.coveredRanges = addRange(
-        this.coveredRanges,
-        [toCommit[0].startMs, toCommit[toCommit.length - 1].endMs],
-        500,
-      );
-    }
-
-    return {
-      newlyFinalized: normalized,
-      snapshot: this.getSnapshot(false),
-    };
   }
 
   public getSnapshot(speechFinal = false, hasPauseGap = false): StreamSegmenterSnapshot {
@@ -369,7 +382,20 @@ export class StreamSegmenter {
           )
         : [];
 
-    const allCues: SegmentedCue[] = [...this.finalizedCues, ...pending];
+    const inFlightSameEpochCues: SegmentedCue[] = [];
+    for (const item of this.inFlightFlushes.values()) {
+      if (item.epochId === this.epochId) {
+        for (const c of item.cues) {
+          inFlightSameEpochCues.push({ ...c });
+        }
+      }
+    }
+
+    const allCues: SegmentedCue[] = [
+      ...this.finalizedCues,
+      ...inFlightSameEpochCues,
+      ...pending,
+    ];
     if (this.tentativeCue) {
       allCues.push({ ...this.tentativeCue });
     }

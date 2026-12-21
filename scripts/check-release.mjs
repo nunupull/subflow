@@ -115,7 +115,14 @@ try {
   for (const rel of tracked) {
     const abs = path.join(ROOT, rel);
     if (!fs.existsSync(abs)) continue;
-    const text = fs.readFileSync(abs, 'utf8');
+    const buf = fs.readFileSync(abs);
+    if (/\.(md|json)$/i.test(rel) && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
+      errors.push(`UTF-8 BOM detected in ${rel} — save as clean UTF-8 without BOM`);
+    }
+    const text = buf.toString('utf8');
+    if (/\.md$/i.test(rel) && /[\ue000-\uf8ff\ufffd]/.test(text)) {
+      errors.push(`Mojibake / corrupted UTF-8 characters detected in Markdown file: ${rel}`);
+    }
     for (const pat of secretPatterns) {
       if (pat.re.test(text)) {
         errors.push(`Potential ${pat.name} detected in tracked file: ${rel}`);

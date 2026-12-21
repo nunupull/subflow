@@ -1201,13 +1201,18 @@ export function usePlayerBridge(options: PlayerBridgeOptions): PlayerBridgeState
     video.addEventListener('pause', onPause);
     video.addEventListener('ratechange', onRateChange);
 
+    let tickCounter = 0;
     const timer = window.setInterval(() => {
       const st = jobStateRef.current;
+      if (video.paused) return;
+      tickCounter += 1;
       if (
         st.mode === 'stream' &&
-        (st.uiPhase === 'queued_transcribing' || st.uiPhase === 'partial_ready') &&
-        !video.paused
+        (st.uiPhase === 'queued_transcribing' || st.uiPhase === 'partial_ready')
       ) {
+        syncTimelineNow(false);
+      } else if (isJobActivelyProcessing(st) && tickCounter % 2 === 0) {
+        // 分片生成进行中（native / batch partial_ready）每 2s 同步一次前进播放点，确保后台并发队列始终紧跟当前观看位置
         syncTimelineNow(false);
       }
     }, 1000);

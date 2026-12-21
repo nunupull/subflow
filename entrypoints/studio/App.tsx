@@ -810,17 +810,38 @@ export function StudioApp() {
   useEffect(() => {
     const v = videoRef.current;
     if (!v || !playing) return;
-    const timer = window.setInterval(() => {
+    let rafId = 0;
+    let lastCommittedMs = -1;
+    let lastActiveIdx = -2;
+    let lastWallUpdate = 0;
+
+    const tick = (wallNow: number) => {
       const nowMs = Math.round(v.currentTime * 1000);
       if (loopCue && nowMs >= loopCue.endMs) {
         v.currentTime = loopCue.startMs / 1000;
+        lastCommittedMs = loopCue.startMs;
+        lastActiveIdx = findActiveCueIndex(cues, loopCue.startMs, settings.display.offsetMs);
+        lastWallUpdate = wallNow;
         setCurrentTimeMs(loopCue.startMs);
       } else {
-        setCurrentTimeMs(nowMs);
+        const curIdx = findActiveCueIndex(cues, nowMs, settings.display.offsetMs);
+        if (curIdx !== lastActiveIdx || (wallNow - lastWallUpdate >= 45 && nowMs !== lastCommittedMs)) {
+          lastActiveIdx = curIdx;
+          lastCommittedMs = nowMs;
+          lastWallUpdate = wallNow;
+          setCurrentTimeMs(nowMs);
+        }
       }
-    }, 60);
-    return () => window.clearInterval(timer);
-  }, [playing, loopCue]);
+      if (!v.paused && !v.ended) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [playing, loopCue, cues, settings.display.offsetMs]);
 
   const activeCueIndex = useMemo(
     () => findActiveCueIndex(cues, currentTimeMs, settings.display.offsetMs),

@@ -3690,12 +3690,17 @@ export class SubtitleOrchestrator {
     const jumpMs = Math.abs(event.videoTimeMs - prevTimeMs);
     session.timeline = { ...event };
 
-    // Seek 优先级动态抢占：正在分片交错生成或分批翻译时若跳变 > 5s，立即将新时间点附近分片插队到第 1 优先级
+    // Seek 优先级动态抢占：跳变 > 5s 或显式 Seek 时立即插队并唤醒突发 Worker；常规连续播放心跳亦轻量刷新 latestPlayheadMs 队列顺序防止倍速/长片交界断粮
     if (jumpMs > SEEK_PREEMPT_THRESHOLD_MS || epochChanged) {
-      session.activePipelineController?.reprioritize(event.videoTimeMs);
+      session.activePipelineController?.reprioritize(event.videoTimeMs, true);
       if (session.activeTranslationQueue?.hasPending) {
         session.activeTranslationQueue.reprioritize(event.videoTimeMs);
         session.triggerSeekPreempt?.();
+      }
+    } else if (!event.paused && event.videoTimeMs !== prevTimeMs) {
+      session.activePipelineController?.reprioritize(event.videoTimeMs, false);
+      if (session.activeTranslationQueue?.hasPending) {
+        session.activeTranslationQueue.reprioritize(event.videoTimeMs);
       }
     }
 

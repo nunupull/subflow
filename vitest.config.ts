@@ -14,5 +14,6 @@ export default defineConfig({
     globals: true,
     include: ['tests/unit/**/*.test.ts'],
     clearMocks: true,
+    maxWorkers: 4,
   },
 });

@@ -642,6 +642,7 @@ export function applyReadabilityPostProcess(
 
     // 防止 2 词残句（如 "to speak"）跨越 15 秒器乐间奏/掌声空窗在屏幕上长时间冻结：
     // 当原始时长超过 maxDurationMs 且词级时间戳显示真实发声早已结束（或无词级但文本极短），收敛至自然阅读停留时长
+    let clampedLongInterlude = false;
     if (dur > maxDurationMs) {
       const speechWeight = measureSpeechWeight(curr.text);
       const naturalReadingHoldMs = Math.min(
@@ -654,22 +655,54 @@ export function applyReadabilityPostProcess(
           const naturalEndMs = Math.max(lastWordEndMs + 900, curr.startMs + naturalReadingHoldMs);
           curr.endMs = Math.min(curr.endMs, naturalEndMs);
           dur = curr.endMs - curr.startMs;
+          clampedLongInterlude = true;
         }
       } else if (allowResplit && width <= maxChars * 0.55 && naturalReadingHoldMs + 1500 < dur) {
         curr.endMs = curr.startMs + naturalReadingHoldMs;
         dur = naturalReadingHoldMs;
+        clampedLongInterlude = true;
       }
     }
 
-    const neededForCps = Math.ceil((width / Math.max(1, targetCps)) * 1000);
-    const desiredDur = Math.min(maxDurationMs, Math.max(minDurationMs, neededForCps));
+    if (!clampedLongInterlude) {
+      const neededForCps = Math.ceil((width / Math.max(1, targetCps)) * 1000);
+      const desiredDur = Math.min(maxDurationMs, Math.max(minDurationMs, neededForCps));
+      const rawGapToNext = next ? next.startMs - curr.endMs : Number.POSITIVE_INFINITY;
+      const isWordOrResegmented =
+        curr.timingPrecision === 'word' ||
+        curr.timingPrecision === 'interpolated' ||
+        curr.segmentedBy !== 'native';
 
-    if (dur < desiredDur) {
-      const extraWanted = desiredDur - dur;
-      const availableGap = next ? Math.max(0, next.startMs - curr.endMs - minGapMs) : maxTrailingPadMs;
-      const pad = Math.min(extraWanted, availableGap, maxTrailingPadMs);
-      if (pad > 0) {
-        curr.endMs += Math.round(pad);
+      // 连续讲话换气桥接（Netflix/BBC 字幕链式衔接）：句间间隙在 (minGapMs .. 620ms] 内时直接平滑衔接到下句前 minGapMs，消除句尾瞬灭空窗
+      if (
+        next &&
+        isWordOrResegmented &&
+        rawGapToNext > minGapMs &&
+        rawGapToNext <= 620 &&
+        dur < maxDurationMs
+      ) {
+        const bridgeTargetEnd = Math.min(curr.startMs + maxDurationMs, next.startMs - minGapMs);
+        if (bridgeTargetEnd > curr.endMs) {
+          curr.endMs = Math.round(bridgeTargetEnd);
+          dur = curr.endMs - curr.startMs;
+        }
+      } else {
+        // 真实停顿 (> 620ms) 或末句：即使常速说话 (14-18 CPS, dur >= desiredDur)，也为词级句尾补充 ~320ms 自然声学余韵与双语阅读驻留
+        const cpsShortfall = Math.max(0, desiredDur - dur);
+        const naturalTailHoldMs = isWordOrResegmented ? Math.min(maxTrailingPadMs, 320) : 0;
+        const extraWanted = Math.min(
+          Math.max(0, maxDurationMs - dur),
+          Math.max(cpsShortfall, naturalTailHoldMs),
+        );
+        if (extraWanted > 0) {
+          const availableGap = next
+            ? Math.max(0, next.startMs - curr.endMs - minGapMs)
+            : maxTrailingPadMs;
+          const pad = Math.min(extraWanted, availableGap, maxTrailingPadMs);
+          if (pad > 0) {
+            curr.endMs += Math.round(pad);
+          }
+        }
       }
     }
   }
