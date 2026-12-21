@@ -322,4 +322,90 @@ describe('companion/server.py (real Python subprocess)', () => {
     });
     expect(exitCode).toBe(2);
   });
+
+  it('blocks arbitrary web Origins and prefix-spoofed localhost Origins without emitting CORS/PNA headers', async () => {
+    for (const badOrigin of ['https://evil.example', 'http://localhost.evil.example']) {
+      const optRes = await fetch(`${companion!.baseUrl}/v1/jobs`, {
+        method: 'OPTIONS',
+        headers: {
+          Origin: badOrigin,
+          'Access-Control-Request-Method': 'POST',
+          'Access-Control-Request-Private-Network': 'true',
+        },
+      });
+      expect(optRes.status).toBe(403);
+      expect(optRes.headers.get('access-control-allow-origin')).toBeNull();
+      expect(optRes.headers.get('access-control-allow-private-network')).toBeNull();
+
+      const postRes = await fetch(`${companion!.baseUrl}/v1/jobs`, {
+        method: 'POST',
+        headers: {
+          Origin: badOrigin,
+          Authorization: `Bearer ${TEST_TOKEN}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ url: 'mock://x', mock: true }),
+      });
+      expect(postRes.status).toBe(403);
+      expect(postRes.headers.get('access-control-allow-origin')).toBeNull();
+    }
+  });
+
+  it('auto-generates and enforces a Bearer token by default when --token is omitted', async () => {
+    const proc = spawn('python', [SERVER_SCRIPT, '--port', '0'], {
+      env: { ...process.env, SUBFLOW_COMPANION_TOKEN: '' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const baseUrl = await new Promise<string>((resolve, reject) => {
+      let out = '';
+      const timer = setTimeout(() => {
+        proc.kill();
+        reject(new Error('timeout starting default-auth companion'));
+      }, 8000);
+      proc.stdout.setEncoding('utf8');
+      proc.stdout.on('data', (chunk: string) => {
+        out += chunk;
+        const m = out.match(/SUBFLOW_COMPANION_LISTENING\s+(http:\/\/[^\s]+)/);
+        if (m?.[1]) {
+          clearTimeout(timer);
+          resolve(m[1].trim());
+        }
+      });
+    });
+    try {
+      const res = await fetch(`${baseUrl}/health`);
+      expect(res.status).toBe(401);
+    } finally {
+      proc.kill();
+    }
+  });
+
+  it('blocks private/metadata SSRF media URLs and unapproved Whisper model names', async () => {
+    const ssrfRes = await fetch(`${companion!.baseUrl}/v1/jobs`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${TEST_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        url: 'http://169.254.169.254/latest/meta-data/audio.mp3',
+        videoKey: 'ssrf:test',
+      }),
+    });
+    expect(ssrfRes.status).toBe(400);
+
+    const badModelRes = await fetch(`${companion!.baseUrl}/v1/jobs`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${TEST_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        url: 'mock://model-check',
+        mock: true,
+        model: 'attacker/malicious-repo',
+      }),
+    });
+    expect(badModelRes.status).toBe(400);
+  });
 });

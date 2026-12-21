@@ -14,6 +14,8 @@ import {
   getTracksForVideo,
   getTranslationLayer,
   listCacheSummaries,
+  loadJobSnapshot,
+  loadLatestJobSnapshotByVideoKey,
   putBaseTrack,
   putGlossary,
   saveJobSnapshot,
@@ -225,5 +227,30 @@ describe('storage/cache (IndexedDB)', () => {
     expect(stats.trackCount).toBe(1);
     expect(stats.translationLayerCount).toBe(0);
     expect(stats.estimatedBytes).toBeGreaterThan(0);
+  });
+
+  it('persists and reloads job snapshots across simulated MV3 service worker restarts', async () => {
+    const videoKey = buildVideoKey('youtube', 'sw-recover-1', 'main');
+    const snap1 = {
+      ...createIdleJobState(7, videoKey),
+      jobId: 'job-sw-1',
+      jobPhase: 'ready' as const,
+      uiPhase: 'ready' as const,
+      completedCues: 12,
+      totalCues: 12,
+      activeTrackBaseKey: 'base-1',
+    };
+    await saveJobSnapshot(snap1);
+
+    // Simulate MV3 service worker restart by closing the IDB handle
+    await closeCacheDb();
+
+    const byId = await loadJobSnapshot('job-sw-1');
+    expect(byId?.jobPhase).toBe('ready');
+    expect(byId?.completedCues).toBe(12);
+
+    const latest = await loadLatestJobSnapshotByVideoKey(videoKey);
+    expect(latest?.jobId).toBe('job-sw-1');
+    expect(latest?.activeTrackBaseKey).toBe('base-1');
   });
 });

@@ -27,7 +27,9 @@ import json
 import mimetypes
 import os
 import re
+import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -50,6 +52,85 @@ DEFAULT_PORT = 8765
 MAX_BODY_BYTES = 120 * 1024 * 1024  # 120 MB max upload payload
 JOB_TTL_SECONDS = 3600
 MAX_STORED_JOBS = 128
+MAX_CACHED_WHISPER_MODELS = 2
+
+ALLOWED_WHISPER_MODELS = frozenset({
+    "tiny",
+    "tiny.en",
+    "base",
+    "base.en",
+    "small",
+    "small.en",
+    "medium",
+    "medium.en",
+    "large",
+    "large-v1",
+    "large-v2",
+    "large-v3",
+    "large-v3-turbo",
+    "turbo",
+    "distil-large-v2",
+    "distil-large-v3",
+    "distil-medium.en",
+    "distil-small.en",
+})
+
+
+def is_trusted_browser_origin(origin: str | None) -> bool:
+    """Allow extension pages and exact loopback origins; reject arbitrary web origins."""
+    if origin is None:
+        return True
+    parsed = urllib.parse.urlparse(origin.strip())
+    scheme = (parsed.scheme or "").lower()
+    if scheme in ("chrome-extension", "moz-extension", "safari-web-extension"):
+        return bool(parsed.netloc)
+    if scheme in ("http", "https"):
+        host = (parsed.hostname or "").lower()
+        return host in ("127.0.0.1", "localhost", "::1")
+    return False
+
+
+def validate_remote_media_url(url: str, *, allow_private: bool = False) -> None:
+    """Block SSRF against loopback, LAN, and cloud metadata IPs for remote media URLs."""
+    parsed = urllib.parse.urlparse(url)
+    scheme = (parsed.scheme or "").lower()
+    if scheme not in ("http", "https"):
+        raise ValueError(f"Unsupported URL scheme: '{parsed.scheme}'.")
+    host = (parsed.hostname or "").strip().lower()
+    if not host:
+        raise ValueError("Remote media URL must contain a valid hostname.")
+    if allow_private:
+        return
+    if host in ("localhost", "ip6-localhost", "ip6-loopback") or host.endswith(".local") or host.endswith(".internal"):
+        raise ValueError(f"Blocked private or loopback media host: '{host}'.")
+
+    def _check_ip(ip_str: str) -> None:
+        addr = ipaddress.ip_address(ip_str.strip("[]"))
+        if (
+            addr.is_private
+            or addr.is_loopback
+            or addr.is_link_local
+            or addr.is_multicast
+            or addr.is_reserved
+            or addr.is_unspecified
+        ):
+            raise ValueError(f"Blocked non-public media IP address: '{addr}'.")
+
+    try:
+        _check_ip(host)
+        return
+    except ValueError as exc:
+        if "Blocked non-public" in str(exc):
+            raise
+
+    try:
+        infos = socket.getaddrinfo(host, parsed.port or (443 if scheme == "https" else 80), type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise ValueError(f"Unable to resolve media hostname '{host}': {exc}") from exc
+    for info in infos:
+        sockaddr = info[4]
+        if sockaddr:
+            _check_ip(str(sockaddr[0]))
 
 
 def is_loopback_host(host: str) -> bool:
@@ -172,19 +253,32 @@ class CompanionJob:
 
 
 class WhisperModelCache:
-    """Thread-safe lazy loader for faster-whisper with automatic CPU int8 fallback."""
+    """Thread-safe lazy loader for faster-whisper with automatic CPU int8 fallback and bounded eviction."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, allow_custom_models: bool = False) -> None:
         self._lock = threading.Lock()
         self._models: dict[str, Any] = {}
+        self._allow_custom_models = allow_custom_models
+
+    def validate_model_name(self, model_name: str | None) -> str:
+        key = (model_name or "base").strip() or "base"
+        if not self._allow_custom_models and key not in ALLOWED_WHISPER_MODELS:
+            raise ValueError(
+                f"Disallowed Whisper model '{key}'. Allowed models: {', '.join(sorted(ALLOWED_WHISPER_MODELS))}."
+            )
+        return key
 
     def get_model(self, model_name: str) -> Any:
         from faster_whisper import WhisperModel  # type: ignore[import-not-found]
 
-        key = (model_name or "base").strip() or "base"
+        key = self.validate_model_name(model_name)
         with self._lock:
             if key in self._models:
                 return self._models[key]
+
+            while len(self._models) >= MAX_CACHED_WHISPER_MODELS:
+                oldest_key = next(iter(self._models))
+                self._models.pop(oldest_key, None)
 
             model = None
             # Try CUDA float16 first if available, automatically fall back to CPU int8
@@ -308,13 +402,35 @@ class CompanionService:
         self,
         *,
         token: str | None = None,
+        require_auth: bool = True,
+        allow_private_media: bool = False,
+        allow_custom_models: bool = False,
         default_whisper_model: str = "base",
         default_asr_base_url: str | None = None,
         default_asr_api_key: str | None = None,
         default_asr_model: str = "whisper-large-v3-turbo",
         max_workers: int = 2,
     ) -> None:
-        self.token = token.strip() if token and token.strip() else None
+        cleaned_token = token.strip() if token and token.strip() else None
+        if require_auth and not cleaned_token:
+            cleaned_token = secrets.token_urlsafe(24)
+            try:
+                token_dir = Path.home() / ".subflow"
+                token_dir.mkdir(parents=True, exist_ok=True)
+                token_file = token_dir / "companion.token"
+                token_file.write_text(cleaned_token, encoding="utf-8")
+                try:
+                    os.chmod(token_file, 0o600)
+                except OSError:
+                    pass
+            except OSError:
+                pass
+            sys.stderr.write(
+                f"[subflow-companion] Generated session Bearer token (saved to ~/.subflow/companion.token): {cleaned_token}\n"
+            )
+            sys.stderr.flush()
+        self.token = cleaned_token
+        self.allow_private_media = allow_private_media
         self.default_whisper_model = default_whisper_model
         self.default_asr_base_url = (default_asr_base_url or os.environ.get("SUBFLOW_ASR_BASE_URL") or "").strip()
         self.default_asr_api_key = (default_asr_api_key or os.environ.get("SUBFLOW_ASR_API_KEY") or "").strip()
@@ -322,7 +438,7 @@ class CompanionService:
         self._jobs: dict[str, CompanionJob] = {}
         self._jobs_lock = threading.Lock()
         self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="subflow-job")
-        self._whisper_cache = WhisperModelCache()
+        self._whisper_cache = WhisperModelCache(allow_custom_models=allow_custom_models)
 
     def shutdown(self) -> None:
         with self._jobs_lock:
@@ -373,13 +489,17 @@ class CompanionService:
             parsed = urllib.parse.urlparse(url)
             if parsed.scheme not in ("http", "https", "data"):
                 raise ValueError(f"Unsupported URL scheme: '{parsed.scheme}'.")
+            if parsed.scheme in ("http", "https"):
+                validate_remote_media_url(url, allow_private=self.allow_private_media)
 
         job_id = f"job-{uuid.uuid4().hex[:16]}"
         video_key = str(payload.get("videoKey") or "local:companion:main").strip()
         raw_lang = payload.get("language")
         language = str(raw_lang).strip() if isinstance(raw_lang, str) and raw_lang.strip() else None
-        raw_model = payload.get("model")
+        raw_model = payload.get("model") or payload.get("whisperModel")
         model = str(raw_model).strip() if isinstance(raw_model, str) and raw_model.strip() else None
+        if model is not None:
+            model = self._whisper_cache.validate_model_name(model)
 
         job = CompanionJob(
             job_id=job_id,
@@ -522,6 +642,7 @@ class CompanionService:
             return target
 
         # 2. HTTP(S) media URL — use direct download for direct audio files, or yt-dlp if installed
+        validate_remote_media_url(job.url, allow_private=self.allow_private_media)
         caps = detect_capabilities()
         parsed = urllib.parse.urlparse(job.url)
         direct_audio_exts = (".wav", ".mp3", ".m4a", ".ogg", ".opus", ".webm", ".flac", ".aac", ".mp4")
@@ -843,18 +964,18 @@ class CompanionRequestHandler(BaseHTTPRequestHandler):
 
     def _write_cors_and_lna_headers(self) -> None:
         origin = self.headers.get("Origin")
-        if origin and (
-            origin.startswith("chrome-extension://")
-            or origin.startswith("http://127.0.0.1")
-            or origin.startswith("http://localhost")
-        ):
+        if origin is None:
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+        elif is_trusted_browser_origin(origin):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
+            # Chrome 159+ Local Network Access (LNA / Private Network Access) support for extension origins
+            self.send_header("Access-Control-Allow-Private-Network", "true")
         else:
-            self.send_header("Access-Control-Allow-Origin", "*")
+            # Never grant CORS or Private Network Access to arbitrary websites
+            self.send_header("Vary", "Origin")
 
-        # Chrome 159+ Local Network Access (LNA / Private Network Access) support
-        self.send_header("Access-Control-Allow-Private-Network", "true")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         self.send_header(
             "Access-Control-Allow-Headers",
@@ -862,6 +983,20 @@ class CompanionRequestHandler(BaseHTTPRequestHandler):
         )
         self.send_header("Access-Control-Max-Age", "86400")
         self.send_header("X-Content-Type-Options", "nosniff")
+
+    def _reject_untrusted_origin(self) -> bool:
+        origin = self.headers.get("Origin")
+        if origin is not None and not is_trusted_browser_origin(origin):
+            self._send_json(
+                HTTPStatus.FORBIDDEN,
+                {
+                    "ok": False,
+                    "error": "Forbidden browser origin.",
+                    "errorCode": "UNTRUSTED_ORIGIN",
+                },
+            )
+            return True
+        return False
 
     def _send_json(self, status: int | HTTPStatus, payload: dict[str, Any]) -> None:
         raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -916,12 +1051,16 @@ class CompanionRequestHandler(BaseHTTPRequestHandler):
         return parsed
 
     def do_OPTIONS(self) -> None:
+        if self._reject_untrusted_origin():
+            return
         self.send_response(int(HTTPStatus.NO_CONTENT))
         self._write_cors_and_lna_headers()
         self.send_header("Content-Length", "0")
         self.end_headers()
 
     def do_GET(self) -> None:
+        if self._reject_untrusted_origin():
+            return
         if not self._require_auth():
             return
 
@@ -959,6 +1098,8 @@ class CompanionRequestHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown endpoint: {path}"})
 
     def do_POST(self) -> None:
+        if self._reject_untrusted_origin():
+            return
         if not self._require_auth():
             return
 
@@ -980,6 +1121,8 @@ class CompanionRequestHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown endpoint: {path}"})
 
     def do_DELETE(self) -> None:
+        if self._reject_untrusted_origin():
+            return
         if not self._require_auth():
             return
 
@@ -1018,7 +1161,25 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--token",
         default=os.environ.get("SUBFLOW_COMPANION_TOKEN", ""),
-        help="Optional Bearer token required on all requests.",
+        help="Bearer token required on all requests (auto-generated by default when omitted).",
+    )
+    parser.add_argument(
+        "--insecure-no-auth",
+        action="store_true",
+        default=False,
+        help="Disable mandatory Bearer token authentication (not recommended).",
+    )
+    parser.add_argument(
+        "--allow-private-media",
+        action="store_true",
+        default=False,
+        help="Allow downloading media URLs from loopback/LAN private IP addresses.",
+    )
+    parser.add_argument(
+        "--allow-custom-models",
+        action="store_true",
+        default=False,
+        help="Allow loading Whisper model identifiers outside the built-in allowlist.",
     )
     parser.add_argument(
         "--whisper-model",
@@ -1068,6 +1229,9 @@ def main(argv: list[str] | None = None) -> int:
 
     service = CompanionService(
         token=args.token,
+        require_auth=not args.insecure_no_auth,
+        allow_private_media=args.allow_private_media,
+        allow_custom_models=args.allow_custom_models,
         default_whisper_model=args.whisper_model,
         default_asr_base_url=args.asr_base_url,
         default_asr_api_key=args.asr_api_key,

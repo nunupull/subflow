@@ -930,6 +930,24 @@ export async function saveJobSnapshot(state: SubtitleJobState): Promise<void> {
   });
 }
 
+export async function loadJobSnapshot(jobId: string): Promise<SubtitleJobState | undefined> {
+  if (!jobId) return undefined;
+  const db = await getCacheDb();
+  const rec = await db.get('jobs', jobId);
+  return rec?.state;
+}
+
+export async function loadLatestJobSnapshotByVideoKey(
+  videoKey: string,
+): Promise<SubtitleJobState | undefined> {
+  if (!videoKey) return undefined;
+  const db = await getCacheDb();
+  const matches = await db.getAllFromIndex('jobs', 'videoKey', videoKey);
+  if (matches.length === 0) return undefined;
+  matches.sort((a, b) => b.updatedAt - a.updatedAt);
+  return matches[0]?.state;
+}
+
 export async function getMeta<T = unknown>(key: string): Promise<T | undefined> {
   const db = await getCacheDb();
   const rec = await db.get('meta', key);

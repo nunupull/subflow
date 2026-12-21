@@ -128,6 +128,7 @@ import {
   updateCueTextInCache,
   upsertTranslationEntries,
 } from '@/storage';
+import { loadLatestJobSnapshotByVideoKey } from '@/storage/cache';
 import { AudioCaptureController } from './audio-capture';
 
 const PENDING_CAPTURE_SESSION_KEY = 'subflow_pending_capture_tabs';
@@ -3734,6 +3735,25 @@ export class SubtitleOrchestrator {
   }> {
     const session = this.getOrCreateSession(tabId);
     const settings = await getSettings();
+    if (
+      session.state.jobPhase === 'idle' &&
+      session.cachedCues.length === 0 &&
+      session.videoContext?.videoKey
+    ) {
+      const restored = await loadLatestJobSnapshotByVideoKey(session.videoContext.videoKey);
+      if (restored && restored.jobPhase !== 'idle') {
+        session.state = { ...restored, tabId };
+        if (restored.activeTrackBaseKey) {
+          const trackResult = await this.handleGetTrackCues(
+            restored.activeTrackBaseKey,
+            restored.activeTranslationKey,
+          );
+          if (trackResult.cues.length > 0) {
+            session.cachedCues = trackResult.cues;
+          }
+        }
+      }
+    }
     return {
       state: session.state,
       cues: session.cachedCues,

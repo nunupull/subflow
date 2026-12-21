@@ -13,7 +13,9 @@
 - **模型服务商官方标准矢量徽标**：重写 `AiRefineControlCard` 中的 `ProviderBadgeIcon`，将 DeepSeek、OpenAI、Google Gemini、Anthropic Claude、SiliconFlow、Groq 与 Ollama 的图标全部替换为清晰准确的官方标准矢量图形。
 
 ### 工程与兼容性
-- **发版编码校验加固**：`scripts/check-release.mjs` 新增跟踪文档与 JSON 的 UTF-8 无 BOM 及乱码字符自动拦截检查，并补齐 `tests/unit/subtitle-sync-handoff.test.ts` 回归测试（共 140 项单元测试全绿）。
+- **伴生本地服务安全加固与任务断点恢复**：`companion/server.py` 默认自动生成高熵 Bearer Token（写入 `~/.subflow/companion.token`）并严格校验浏览器 `Origin`（拒绝未授权公网页面跨站访问与私有网络探测），为远端音视频抓取增加私网/元数据地址 SSRF 拦截，并对 Whisper 模型名执行白名单校验与双模型内存上限控制；任务缓存补齐 `loadJobSnapshot` / `loadLatestJobSnapshotByVideoKey` 以便服务工作线程回收后无损恢复最近状态；为弹窗、设置页与本地工作台补齐 React `ErrorBoundary`。
+- **工程门禁与评测夹具**：将持续集成与发布工作流迁移至 `.github/workflows/` 使其原生生效，新增离线脏字幕评测夹具（`tests/unit/dirty-transcript-eval.test.ts`）、隐私说明（`PRIVACY.md`）、安全策略（`SECURITY.md`）与贡献指南（`CONTRIBUTING.md`），升级 `scripts/check-release.mjs` 扫描打包产物与常见密钥模式。
+- **发版编码校验加固**：`scripts/check-release.mjs` 新增跟踪文档与 JSON 的 UTF-8 无 BOM 及乱码字符自动拦截检查，并补齐 `tests/unit/subtitle-sync-handoff.test.ts` 与 `tests/unit/companion-server.test.ts` 等回归测试。
 - **数据兼容性**：从 `1.0.0` / `1.0.1` 覆盖升级后，保存在 `chrome.storage.local` 的 API Key、自定义领域专家与外观设置，以及 `IndexedDB` 中已置顶的视频术语表与历史字幕缓存均完整保留。
 
 ## [1.0.1] - 2026-12-19
@@ -24,7 +26,7 @@
 
 ### 工程与发布
 - **单源版本号与发版门禁**：统一 `package.json`、`package-lock.json`、`wxt.config.ts` 与设置页版本读取为 `1.0.1`，新增 `npm run verify:release` 自动校验版本号一致性、维护文档完整性与敏感路径脱敏。
-- **构建环境说明修正与自动化工作流**：在 `package.json` 声明 `"node": ">=22.12.0"`，同步更新 `README.md` 源码构建环境要求为 Node.js 22.12+（推荐 Node.js 24 LTS）并补充免构建预打包安装与免密钥离线演示说明；新增持续集成与自动打包发布工作流配置（`docs/workflows/ci.yml`、`docs/workflows/release.yml`）。
+- **构建环境说明修正与自动化工作流**：在 `package.json` 声明 `"node": ">=22.12.0"`，同步更新 `README.md` 源码构建环境要求为 Node.js 22.12+（推荐 Node.js 24 LTS）并补充免构建预打包安装与免密钥离线演示说明；新增持续集成与自动打包发布工作流配置（`.github/workflows/ci.yml`、`.github/workflows/release.yml`）。
 - **数据兼容性**：从 `1.0.0` 覆盖升级后，保存在 `chrome.storage.local` 的 API Key、自定义领域专家和样式设置，以及 `IndexedDB` 中已置顶的视频术语表与历史字幕数据均保持兼容，无需手动迁移。
 
 ## [1.0.0] - 2026-12-18

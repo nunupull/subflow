@@ -1,13 +1,16 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import '@/styles/app.css';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PopupApp } from './App';
 
 const rootEl = document.getElementById('root');
 if (rootEl) {
   ReactDOM.createRoot(rootEl).render(
     <React.StrictMode>
-      <PopupApp />
+      <ErrorBoundary scope="SubFlow Popup">
+        <PopupApp />
+      </ErrorBoundary>
     </React.StrictMode>,
   );
 }

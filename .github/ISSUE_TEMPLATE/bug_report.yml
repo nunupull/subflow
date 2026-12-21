@@ -1,0 +1,39 @@
+name: 缺陷报告 / Bug Report
+description: 反馈字幕断句、时间轴偏移、实时转写、导出或伴生服务问题
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: SubFlow 版本与浏览器版本
+      placeholder: "例如：SubFlow v1.0.2 / Chrome 134 / Windows 11"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: 视频站点或工作台场景
+      placeholder: "例如：YouTube 原生字幕 / Bilibili / 本地工作台 MP4"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请说明使用的字幕来源（原生字幕 / 实时 ASR / 导入文件）、模型配置以及具体触发步骤。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为与实际现象
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已确认日志与截图中不包含任何个人 API Key 或伴生服务 Token
+          required: true
