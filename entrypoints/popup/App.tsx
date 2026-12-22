@@ -176,6 +176,10 @@ export function PopupApp() {
         if (tabId === null || message.state.tabId === tabId) {
           setJobState(message.state);
         }
+      } else if (message.type === 'VIDEO_CONTEXT_UPDATED') {
+        if (tabId === null || message.tabId === tabId) {
+          setVideoContext(message.videoContext);
+        }
       }
     };
     chrome.runtime.onMessage.addListener(listener);
@@ -221,6 +225,7 @@ export function PopupApp() {
       type: 'REQUEST_AI_SUBTITLE',
       tabId,
       videoKey,
+      ...(videoContext ? { context: videoContext } : {}),
     });
     setBusyAction(false);
     if (!res.ok) {

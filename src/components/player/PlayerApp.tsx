@@ -646,6 +646,7 @@ export function PlayerApp(props: PlayerAppProps): React.ReactElement {
         videoKey: videoContext.videoKey,
         forceMode,
         regenerate,
+        context: videoContext,
       });
       if (res.ok && res.data?.state) {
         setJobState(res.data.state);
@@ -659,7 +660,7 @@ export function PlayerApp(props: PlayerAppProps): React.ReactElement {
         }));
       }
     },
-    [setJobState, settings.display.visible, updateSettings, videoContext.videoKey],
+    [setJobState, settings.display.visible, updateSettings, videoContext],
   );
 
   const stopSubtitle = useCallback(async () => {

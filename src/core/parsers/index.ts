@@ -14,7 +14,7 @@ import type {
 } from '../../shared/types';
 import { hashFnv1aSync } from '../utils/hash';
 import { parseBilibiliSubtitleJson } from './bilibili';
-import { parseSrt, parseWebVtt } from './webvtt';
+import { parseSrt, parseTtml, parseWebVtt } from './webvtt';
 import { parseYoutubeJson3, parseYoutubeSrv3, type ParsedSubtitleResult } from './youtube-json3';
 
 /** 计算字幕输入源类型、完整文本内容与时间轴的确定性指纹 */
@@ -68,6 +68,8 @@ export function parseNativeCaptionPayload(
       return parseWebVtt(typeof payload === 'string' ? payload : '');
     case 'srt':
       return parseSrt(typeof payload === 'string' ? payload : '');
+    case 'ttml':
+      return parseTtml(typeof payload === 'string' ? payload : '');
     case 'raw-cues': {
       const cues = Array.isArray(payload) ? (payload as RawCue[]) : [];
       const nonEmptyCues = cues.filter((c) => c && c.text.trim().length > 0);

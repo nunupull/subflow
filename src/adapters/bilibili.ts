@@ -64,7 +64,16 @@ function parseBilibiliIds(url: URL, doc: Document): { videoId: string; partId: s
   const listBvid = url.searchParams.get('bvid');
   if (listBvid && /^BV[0-9A-Za-z]+$/i.test(listBvid)) {
     const p = url.searchParams.get('p') || '1';
-    return { videoId: listBvid, partId: domCid || `p${p}` };
+    const queryCid = url.searchParams.get('cid');
+    return { videoId: listBvid, partId: domCid || queryCid || `p${p}` };
+  }
+
+  // 支持 player.bilibili.com/player.html?aid=...&cid=... 嵌入播放器
+  const queryAid = url.searchParams.get('aid');
+  if (queryAid && /^\d+$/.test(queryAid)) {
+    const p = url.searchParams.get('p') || '1';
+    const queryCid = url.searchParams.get('cid');
+    return { videoId: `av${queryAid}`, partId: domCid || queryCid || `p${p}` };
   }
 
   const mockId = doc.documentElement.dataset.subflowMockVideoId;

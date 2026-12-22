@@ -51,13 +51,14 @@ export type MainToIsolatedPayload =
   | { type: 'YT_TIMEDTEXT_CAPTURED'; url: string; fmt: string; body: string }
   | { type: 'BILI_PLAYER_INFO'; bvid?: string; cid?: string; payload: unknown }
   | { type: 'BILI_SUBTITLE_CAPTURED'; url: string; payload: unknown }
-  | { type: 'HLS_SUBTITLE_CAPTURED'; url: string; kind: 'm3u8' | 'vtt'; body: string };
+  | { type: 'HLS_SUBTITLE_CAPTURED'; url: string; kind: 'm3u8' | 'vtt' | 'srt' | 'ttml'; body: string };
 
 export type IsolatedToMainPayload =
   | { type: 'PING' }
   | { type: 'REQUEST_SNAPSHOT' }
   | { type: 'REQUEST_YT_PLAYER_STATE' }
-  | { type: 'REQUEST_YT_TIMEDTEXT'; url: string };
+  | { type: 'REQUEST_YT_TIMEDTEXT'; url: string }
+  | { type: 'REQUEST_NATIVE_PROBE'; videoId?: string; platform?: VideoPlatform };
 
 export type MainToIsolatedMessage = MainToIsolatedPayload & {
   source: typeof MAIN_WORLD_SOURCE;
@@ -82,6 +83,7 @@ const ISOLATED_TO_MAIN_TYPES = new Set<string>([
   'REQUEST_SNAPSHOT',
   'REQUEST_YT_PLAYER_STATE',
   'REQUEST_YT_TIMEDTEXT',
+  'REQUEST_NATIVE_PROBE',
 ]);
 
 export function createMainMessage<T extends MainToIsolatedPayload>(
@@ -106,6 +108,7 @@ export type NativeCaptionPayloadFormat =
   | 'bilibili-json'
   | 'webvtt'
   | 'srt'
+  | 'ttml'
   | 'raw-cues';
 
 export type ClientToBackgroundMessage =
@@ -135,6 +138,7 @@ export type ClientToBackgroundMessage =
       forceMode?: 'auto' | 'native' | 'stream' | 'batch';
       preferredLang?: string;
       regenerate?: boolean;
+      context?: VideoContext;
     }
   | { type: 'STOP_AI_SUBTITLE'; tabId?: number; videoKey?: string }
   | { type: 'PAUSE_OR_RESUME_JOB'; tabId?: number; paused: boolean }
@@ -351,6 +355,8 @@ export type BackgroundToClientMessage =
     }
   | { type: 'REQUEST_DISPLAY_MEDIA_FALLBACK'; videoKey: string; reason: string }
   | { type: 'REQUEST_VIDEO_CONTEXT' }
+  | { type: 'PROBE_NATIVE_SUBTITLES'; videoKey?: string }
+  | { type: 'VIDEO_CONTEXT_UPDATED'; tabId: number; videoContext: VideoContext }
   | {
       type: 'TRACKS_UPDATED';
       videoKey: string;
@@ -365,6 +371,8 @@ const BG_TO_CLIENT_TYPES = new Set<string>([
   'COMMAND_TRIGGERED',
   'REQUEST_DISPLAY_MEDIA_FALLBACK',
   'REQUEST_VIDEO_CONTEXT',
+  'PROBE_NATIVE_SUBTITLES',
+  'VIDEO_CONTEXT_UPDATED',
   'TRACKS_UPDATED',
 ]);
 

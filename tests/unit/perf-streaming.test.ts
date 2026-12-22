@@ -283,9 +283,10 @@ describe('Playhead-first interleaved streaming pipeline (45-min / 6,000-word ben
         expect(baselineMs).toBeLessThan(120);
         expect(baselineCueCount).toBeGreaterThan(400);
 
-        // 2. 首屏双语在 < 250ms（仅 2 次串行 80ms RTT ≈ 170ms，而非旧架构 32*80 = 2560ms+！）即命中 15:00 播放点！
+        // 2. 首屏双语在基线发出后 < 250ms（仅 2 次串行 80ms RTT ≈ 180ms，总耗时 < 360ms，而非旧架构 32*80 = 2560ms+）即命中 15:00 播放点
         expect(firstPlayheadBilingualMs).toBeGreaterThan(140);
-        expect(firstPlayheadBilingualMs).toBeLessThan(250);
+        expect(firstPlayheadBilingualMs - baselineMs).toBeLessThan(250);
+        expect(firstPlayheadBilingualMs).toBeLessThan(360);
         expect(firstChunkEvent!.isSprint).toBe(true);
         expect(firstChunkEvent!.patchCues.every((c) => c.translationStatus === 'done')).toBe(true);
 

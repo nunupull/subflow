@@ -132,6 +132,7 @@ import { loadLatestJobSnapshotByVideoKey } from '@/storage/cache';
 import { AudioCaptureController } from './audio-capture';
 
 const PENDING_CAPTURE_SESSION_KEY = 'subflow_pending_capture_tabs';
+const TAB_VIDEO_CONTEXT_SESSION_KEY = 'subflow_tab_contexts_v1';
 const AUDIO_LEVEL_PUSH_MS = 180;
 const SEEK_PREEMPT_THRESHOLD_MS = 5000;
 const PRIMARY_COOLDOWN_MS = 15_000;
@@ -156,6 +157,7 @@ export interface OrchestratorHost {
     tabId: number,
     payload: { url: string; videoKey: string; languageCode?: string },
   ) => Promise<void>;
+  probeTabNativeSubtitles?: (tabId: number, videoKey?: string) => Promise<VideoContext | undefined>;
 }
 
 interface PendingNativeCaption {
@@ -243,6 +245,7 @@ export class SeekPreemptiveBatchQueue {
 
 interface TabSession {
   tabId: number;
+  frameId?: number;
   videoContext?: VideoContext;
   state: SubtitleJobState;
   abortController?: AbortController;
@@ -433,6 +436,20 @@ function parseFlexibleNativePayload(
     if (/^WEBVTT\b/i.test(trimmed)) {
       const vttRes = parseNativeCaptionPayload('webvtt', trimmed);
       if (isParsedNonEmpty(vttRes)) return vttRes;
+    }
+    if (
+      format === 'srt' ||
+      /^\uFEFF?\d+\r?\n\d{1,2}:\d{2}:\d{2}[,.]\d{3}\s*-->/.test(trimmed)
+    ) {
+      const srtRes = parseNativeCaptionPayload('srt', trimmed);
+      if (isParsedNonEmpty(srtRes)) return srtRes;
+    }
+    if (
+      format === 'ttml' ||
+      (/<tt\b/i.test(trimmed) && /<p\b[^>]*\bbegin\s*=/i.test(trimmed))
+    ) {
+      const ttmlRes = parseNativeCaptionPayload('ttml', trimmed);
+      if (isParsedNonEmpty(ttmlRes)) return ttmlRes;
     }
     if (
       trimmed.startsWith('<transcript') ||
@@ -971,6 +988,8 @@ export class SubtitleOrchestrator {
   private readonly sessions = new Map<number, TabSession>();
   private readonly pendingAuthTabs = new Set<number>();
   private readonly lastLocalTrackHitAt = new Map<string, number>();
+  private persistedTabContexts: Record<string, VideoContext> = {};
+  private hydrationPromise: Promise<void> | null = null;
   private activeJobCount = 0;
   private selfKeepaliveTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -1135,17 +1154,128 @@ export class SubtitleOrchestrator {
   }
 
   public async hydrateSessionState(): Promise<void> {
+    if (this.hydrationPromise) return this.hydrationPromise;
+    this.hydrationPromise = (async () => {
+      try {
+        if (typeof chrome === 'undefined' || !chrome.storage?.session?.get) return;
+        const data = await chrome.storage.session.get([
+          PENDING_CAPTURE_SESSION_KEY,
+          TAB_VIDEO_CONTEXT_SESSION_KEY,
+        ]);
+        const list = data[PENDING_CAPTURE_SESSION_KEY];
+        if (Array.isArray(list)) {
+          for (const item of list) {
+            if (typeof item === 'number') this.pendingAuthTabs.add(item);
+          }
+        }
+        const storedContexts = data[TAB_VIDEO_CONTEXT_SESSION_KEY];
+        if (storedContexts && typeof storedContexts === 'object') {
+          this.persistedTabContexts = {
+            ...(storedContexts as Record<string, VideoContext>),
+          };
+          for (const [tabKey, ctx] of Object.entries(this.persistedTabContexts)) {
+            const tabId = Number.parseInt(tabKey, 10);
+            if (!Number.isFinite(tabId) || !ctx || typeof ctx.videoKey !== 'string') continue;
+            const existing = this.sessions.get(tabId);
+            if (existing?.videoContext?.videoKey) continue;
+            const session = this.getOrCreateSession(tabId);
+            session.videoContext = ctx;
+            if (!session.state.videoKey) {
+              session.state = {
+                ...session.state,
+                videoKey: ctx.videoKey,
+                hasNativeSubtitles: Boolean(ctx.hasNativeSubtitles || ctx.nativeTracks.length > 0),
+                needLoginForSubtitles: ctx.needLoginForSubtitles,
+              };
+            }
+          }
+        }
+      } catch {
+        // storage.session may be unavailable in unit tests
+      }
+    })();
+    return this.hydrationPromise;
+  }
+
+  private persistTabVideoContext(tabId: number, ctx: VideoContext | undefined): void {
+    const key = String(tabId);
+    if (ctx && ctx.videoKey) {
+      this.persistedTabContexts[key] = ctx;
+    } else {
+      delete this.persistedTabContexts[key];
+    }
+    const keys = Object.keys(this.persistedTabContexts);
+    if (keys.length > 40) {
+      for (const oldKey of keys.slice(0, keys.length - 40)) {
+        delete this.persistedTabContexts[oldKey];
+      }
+    }
     try {
-      const data = await chrome.storage.session.get(PENDING_CAPTURE_SESSION_KEY);
-      const list = data[PENDING_CAPTURE_SESSION_KEY];
-      if (Array.isArray(list)) {
-        for (const item of list) {
-          if (typeof item === 'number') this.pendingAuthTabs.add(item);
+      if (typeof chrome !== 'undefined' && chrome.storage?.session?.set) {
+        const res = chrome.storage.session.set({
+          [TAB_VIDEO_CONTEXT_SESSION_KEY]: this.persistedTabContexts,
+        }) as unknown;
+        if (res && typeof (res as { catch?: unknown }).catch === 'function') {
+          (res as Promise<unknown>).catch(() => {});
         }
       }
     } catch {
       // storage.session may be unavailable in unit tests
     }
+  }
+
+  private emitVideoContext(session: TabSession): void {
+    if (!session.videoContext) return;
+    this.host.broadcast({
+      type: 'VIDEO_CONTEXT_UPDATED',
+      tabId: session.tabId,
+      videoContext: session.videoContext,
+    });
+  }
+
+  private mergeIncomingContext(session: TabSession, incoming: VideoContext): void {
+    if (!incoming.videoKey) return;
+    const prevKey = session.videoContext?.videoKey;
+    const sameVideo =
+      !prevKey ||
+      prevKey === incoming.videoKey ||
+      isVideoKeyPartRefinement(prevKey, incoming.videoKey);
+    if (sameVideo && prevKey && prevKey !== incoming.videoKey) {
+      const prevPending = session.pendingNativeByKey.get(prevKey);
+      if (prevPending && !session.pendingNativeByKey.has(incoming.videoKey)) {
+        session.pendingNativeByKey.set(incoming.videoKey, {
+          ...prevPending,
+          videoKey: incoming.videoKey,
+        });
+      }
+    }
+    const prevTracks = sameVideo ? (session.videoContext?.nativeTracks ?? []) : [];
+    const mergedTracks = mergeNativeTrackInfos(prevTracks, incoming.nativeTracks);
+    const hasPending = session.pendingNativeByKey.has(incoming.videoKey);
+    const mergedCtx: VideoContext = {
+      ...(sameVideo ? session.videoContext : undefined),
+      ...incoming,
+      nativeTracks: mergedTracks,
+      hasNativeSubtitles: Boolean(
+        incoming.hasNativeSubtitles ||
+          (sameVideo && session.videoContext?.hasNativeSubtitles) ||
+          mergedTracks.length > 0 ||
+          hasPending,
+      ),
+      needLoginForSubtitles:
+        incoming.needLoginForSubtitles ??
+        (sameVideo ? session.videoContext?.needLoginForSubtitles : undefined),
+    };
+    session.videoContext = mergedCtx;
+    session.state = {
+      ...session.state,
+      videoKey: mergedCtx.videoKey,
+      hasNativeSubtitles: mergedCtx.hasNativeSubtitles,
+      needLoginForSubtitles: mergedCtx.needLoginForSubtitles,
+      updatedAt: Date.now(),
+    };
+    this.persistTabVideoContext(session.tabId, mergedCtx);
+    this.emitVideoContext(session);
   }
 
   public isAwaitingAuth(tabId: number): boolean {
@@ -1373,16 +1503,19 @@ export class SubtitleOrchestrator {
         this.abortCurrentJob(session);
         void this.stopAllCaptures(session, 'tab-navigated');
         session.videoContext = undefined;
+        session.frameId = undefined;
         session.cachedCues = [];
         session.pendingNativeByKey.clear();
         session.nativeCaptionWaiters.clear();
         session.state = createIdleJobState(tabId, '');
+        this.persistTabVideoContext(tabId, undefined);
       }
     }
   }
 
   public async handleTabRemoved(tabId: number): Promise<void> {
     const session = this.sessions.get(tabId);
+    this.persistTabVideoContext(tabId, undefined);
     if (!session) {
       this.pendingAuthTabs.delete(tabId);
       return;
@@ -1395,11 +1528,41 @@ export class SubtitleOrchestrator {
   public async handleVideoDetected(
     tabId: number,
     context: VideoContext,
+    frameId?: number,
   ): Promise<{ state: SubtitleJobState }> {
     const session = this.getOrCreateSession(tabId);
+    if (
+      typeof frameId === 'number' &&
+      frameId > 0 &&
+      session.frameId === 0 &&
+      session.videoContext?.videoKey &&
+      session.videoContext.videoKey !== context.videoKey
+    ) {
+      const topActive =
+        session.state.jobPhase !== 'idle' &&
+        session.state.jobPhase !== 'cancelled' &&
+        session.state.jobPhase !== 'error';
+      const topHasNativeOnly =
+        session.videoContext.hasNativeSubtitles && !context.hasNativeSubtitles;
+      if (topActive || topHasNativeOnly) {
+        return { state: session.state };
+      }
+    }
+    if (typeof frameId === 'number') {
+      session.frameId = frameId;
+    } else if (session.frameId === undefined) {
+      session.frameId = 0;
+    }
+
     const settings = await getSettings();
     const prevKey = session.videoContext?.videoKey || session.state.videoKey;
     const isNewVideo = Boolean(prevKey && prevKey !== context.videoKey);
+    const isPartRefinement = Boolean(
+      prevKey && isVideoKeyPartRefinement(prevKey, context.videoKey),
+    );
+    const prevTracksBeforeReset = isPartRefinement
+      ? (session.videoContext?.nativeTracks ?? [])
+      : [];
 
     if (isNewVideo) {
       this.abortCurrentJob(session);
@@ -1414,10 +1577,17 @@ export class SubtitleOrchestrator {
       session.streamTranslationTasks.clear();
       session.activePipelineController = undefined;
       session.timeline = { epochId: 0, videoTimeMs: 0, playbackRate: 1, paused: false };
-      const carried = session.pendingNativeByKey.get(context.videoKey);
+      const carried =
+        session.pendingNativeByKey.get(context.videoKey) ??
+        (isPartRefinement && prevKey ? session.pendingNativeByKey.get(prevKey) : undefined);
       session.pendingNativeByKey.clear();
       session.nativeCaptionWaiters.clear();
-      if (carried) session.pendingNativeByKey.set(context.videoKey, carried);
+      if (carried) {
+        session.pendingNativeByKey.set(context.videoKey, {
+          ...carried,
+          videoKey: context.videoKey,
+        });
+      }
       session.state = createIdleJobState(tabId, context.videoKey);
       this.emitCues(session, '', [], 'replace', []);
     }
@@ -1425,7 +1595,7 @@ export class SubtitleOrchestrator {
     const prevTracks =
       !isNewVideo && session.videoContext?.videoKey === context.videoKey
         ? session.videoContext.nativeTracks
-        : [];
+        : prevTracksBeforeReset;
     const mergedTracks = mergeNativeTrackInfos(prevTracks, context.nativeTracks);
     const hasPendingCaption = session.pendingNativeByKey.has(context.videoKey);
 
@@ -1440,6 +1610,8 @@ export class SubtitleOrchestrator {
         context.needLoginForSubtitles ??
         (!isNewVideo ? session.videoContext?.needLoginForSubtitles : undefined),
     };
+    this.persistTabVideoContext(tabId, session.videoContext);
+    this.emitVideoContext(session);
 
     const summaries = await this.refreshAvailableTracks(session, context.videoKey);
     const isIdle =
@@ -1592,6 +1764,8 @@ export class SubtitleOrchestrator {
 
     if (session.videoContext && session.videoContext.videoKey === key) {
       session.videoContext.hasNativeSubtitles = true;
+      this.persistTabVideoContext(tabId, session.videoContext);
+      this.emitVideoContext(session);
     }
     if (!session.state.videoKey || session.state.videoKey === key) {
       session.state.videoKey = key;
@@ -1623,6 +1797,8 @@ export class SubtitleOrchestrator {
 
     if (session.videoContext && session.videoContext.videoKey === key) {
       session.videoContext.hasNativeSubtitles = true;
+      this.persistTabVideoContext(tabId, session.videoContext);
+      this.emitVideoContext(session);
     }
     if (!session.state.videoKey || session.state.videoKey === key) {
       session.state.videoKey = key;
@@ -1639,6 +1815,9 @@ export class SubtitleOrchestrator {
   ): Promise<{ state: SubtitleJobState }> {
     const session = this.getOrCreateSession(tabId);
     const settings = await getSettings();
+    if (msg.context?.videoKey) {
+      this.mergeIncomingContext(session, msg.context);
+    }
     const videoKey = msg.videoKey || session.videoContext?.videoKey || session.state.videoKey;
     if (!videoKey) {
       const state = await this.setTabError(session, {
@@ -1704,8 +1883,8 @@ export class SubtitleOrchestrator {
       }
     }
 
-    const pendingNative = session.pendingNativeByKey.get(videoKey);
-    const preferredTrack = selectBestCaptionTrack(
+    let pendingNative = session.pendingNativeByKey.get(videoKey);
+    let preferredTrack = selectBestCaptionTrack(
       session.videoContext?.nativeTracks ?? [],
       msg.preferredLang || settings.translation.sourceLang,
       {
@@ -1724,6 +1903,51 @@ export class SubtitleOrchestrator {
           t.origin !== 'asr-stream',
       );
     }
+
+    if (
+      (forceMode === 'auto' || forceMode === 'native') &&
+      !pendingNative &&
+      !preferredTrack?.url &&
+      !savedNativeBaseline &&
+      this.host.probeTabNativeSubtitles
+    ) {
+      try {
+        const probed = await this.host.probeTabNativeSubtitles(tabId, videoKey);
+        if (probed && probed.videoKey) {
+          this.mergeIncomingContext(session, probed);
+        }
+      } catch {
+        // 忽略实时探测异常，继续按已有状态判断
+      }
+      pendingNative =
+        session.pendingNativeByKey.get(videoKey) ??
+        (session.videoContext?.videoKey
+          ? session.pendingNativeByKey.get(session.videoContext.videoKey)
+          : undefined);
+      preferredTrack = selectBestCaptionTrack(
+        session.videoContext?.nativeTracks ?? [],
+        msg.preferredLang || settings.translation.sourceLang,
+        {
+          targetLang: settings.translation.targetLang,
+          spokenLangHint: session.videoContext?.defaultAudioLanguage,
+          title: session.videoContext?.title,
+        },
+      );
+    }
+
+    if (
+      preferredTrack &&
+      !preferredTrack.url &&
+      session.videoContext?.platform === 'youtube' &&
+      session.videoContext.videoId
+    ) {
+      preferredTrack = {
+        ...preferredTrack,
+        url: `https://www.youtube.com/api/timedtext?v=${encodeURIComponent(session.videoContext.videoId)}&lang=${encodeURIComponent(preferredTrack.languageCode)}&fmt=json3`,
+        format: preferredTrack.format ?? 'youtube-json3',
+      };
+    }
+
     const hasNativeSource = Boolean(
       pendingNative || preferredTrack?.url || savedNativeBaseline,
     );
@@ -1889,7 +2113,15 @@ export class SubtitleOrchestrator {
         const fetchUrl = resolveFetchableTrackUrl(preferredTrack.url, session.videoContext?.url);
         const inferredFormat: NativeCaptionPayloadFormat =
           preferredTrack.format ??
-          (fetchUrl.includes('aisubtitle') ? 'bilibili-json' : 'youtube-json3');
+          (/aisubtitle|\/bfs\/(?:ai_)?subtitle\//i.test(fetchUrl)
+            ? 'bilibili-json'
+            : /\.vtt(?:[?#]|$)/i.test(fetchUrl)
+              ? 'webvtt'
+              : /\.srt(?:[?#]|$)/i.test(fetchUrl)
+                ? 'srt'
+                : /\.(?:ttml|dfxp)(?:[?#]|$)/i.test(fetchUrl)
+                  ? 'ttml'
+                  : 'youtube-json3');
 
         try {
           const resp = await fetch(fetchUrl, { credentials: 'include', signal });
@@ -3727,7 +3959,10 @@ export class SubtitleOrchestrator {
     return { ok: true };
   }
 
-  public async handleGetTabState(tabId: number): Promise<{
+  public async handleGetTabState(
+    tabId: number,
+    options?: { skipProbe?: boolean },
+  ): Promise<{
     state: SubtitleJobState;
     cues: SubtitleCue[];
     settings: ExtensionSettings;
@@ -3735,6 +3970,23 @@ export class SubtitleOrchestrator {
   }> {
     const session = this.getOrCreateSession(tabId);
     const settings = await getSettings();
+    if (
+      !options?.skipProbe &&
+      (!session.videoContext || !session.videoContext.hasNativeSubtitles) &&
+      this.host.probeTabNativeSubtitles
+    ) {
+      try {
+        const probed = await Promise.race([
+          this.host.probeTabNativeSubtitles(tabId, session.videoContext?.videoKey),
+          new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 700)),
+        ]);
+        if (probed && probed.videoKey) {
+          this.mergeIncomingContext(session, probed);
+        }
+      } catch {
+        // 忽略探测异常
+      }
+    }
     if (
       session.state.jobPhase === 'idle' &&
       session.cachedCues.length === 0 &&
@@ -5110,6 +5362,32 @@ export class SubtitleOrchestrator {
       this.sessions.get(tabId)?.displayMediaCapture?.updateVad(toVadConfig(settings));
     }
   }
+}
+
+function isSameVideoKeyPrefix(prevKey: string, nextKey: string): boolean {
+  const prevParts = prevKey.split(':');
+  const nextParts = nextKey.split(':');
+  if (prevParts.length < 2 || nextParts.length < 2) return false;
+  const prevPlatform = prevParts[0].toLowerCase();
+  const nextPlatform = nextParts[0].toLowerCase();
+  if (prevPlatform !== nextPlatform) return false;
+  const prevId = prevParts[1];
+  const nextId = nextParts[1];
+  if (!prevId || !nextId) return false;
+  if (prevPlatform === 'bilibili') {
+    return prevId.toLowerCase() === nextId.toLowerCase();
+  }
+  return prevId === nextId;
+}
+
+function isVideoKeyPartRefinement(prevKey: string, nextKey: string): boolean {
+  if (!isSameVideoKeyPrefix(prevKey, nextKey)) return false;
+  const prevPart = prevKey.split(':')[2] ?? '';
+  const nextPart = nextKey.split(':')[2] ?? '';
+  if (!prevPart || !nextPart || prevPart === nextPart) return false;
+  const prevPlaceholder = prevPart === 'main' || /^p\d+$/i.test(prevPart);
+  const nextNumeric = /^\d+$/.test(nextPart);
+  return prevPlaceholder && nextNumeric;
 }
 
 function mergeNativeTrackInfos(

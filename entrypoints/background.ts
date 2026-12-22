@@ -15,6 +15,7 @@ import {
   type ClientToBackgroundMessage,
   type MessageResponse,
 } from '@/shared/messages';
+import type { VideoContext } from '@/shared/types';
 import { getSettings, resetSettings, updateSettings } from '@/storage';
 
 const POPUP_PATH = 'popup.html';
@@ -229,6 +230,27 @@ export default defineBackground(() => {
     }
   }
 
+  async function probeTabNativeSubtitles(
+    tabId: number,
+    videoKey?: string,
+  ): Promise<VideoContext | undefined> {
+    try {
+      const response = await Promise.race([
+        chrome.tabs.sendMessage(tabId, {
+          type: 'PROBE_NATIVE_SUBTITLES',
+          ...(videoKey ? { videoKey } : {}),
+        }) as Promise<{ context?: VideoContext } | undefined>,
+        new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 1300)),
+      ]);
+      if (response && typeof response === 'object' && response.context?.videoKey) {
+        return response.context;
+      }
+      return undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   const orchestrator = new SubtitleOrchestrator({
     sendToTab,
     broadcast,
@@ -245,6 +267,7 @@ export default defineBackground(() => {
     closeOffscreenIfIdle,
     tryImmediateTabCapture,
     requestMainTimedtext,
+    probeTabNativeSubtitles,
   });
 
   void orchestrator.hydrateSessionState();
@@ -394,11 +417,14 @@ export default defineBackground(() => {
     sender: chrome.runtime.MessageSender,
   ): Promise<MessageResponse> {
     try {
+      await orchestrator.hydrateSessionState();
       switch (msg.type) {
         case 'VIDEO_DETECTED': {
           const tabId = await resolveTargetTabId(undefined, sender);
           if (tabId === undefined) return errResponse('NO_VIDEO', 'Missing tabId.');
-          return okResponse(await orchestrator.handleVideoDetected(tabId, msg.context));
+          return okResponse(
+            await orchestrator.handleVideoDetected(tabId, msg.context, sender.frameId),
+          );
         }
         case 'NATIVE_CAPTION_DATA': {
           const tabId = await resolveTargetTabId(undefined, sender);
@@ -428,7 +454,10 @@ export default defineBackground(() => {
         case 'GET_TAB_STATE': {
           const tabId = await resolveTargetTabId(msg.tabId, sender);
           if (tabId === undefined) return errResponse('NO_VIDEO', 'Missing tabId.');
-          return okResponse(await orchestrator.handleGetTabState(tabId));
+          const isFromSelfTab = typeof sender.tab?.id === 'number' && sender.tab.id === tabId;
+          return okResponse(
+            await orchestrator.handleGetTabState(tabId, { skipProbe: isFromSelfTab }),
+          );
         }
         case 'GET_TRACK_CUES':
           return okResponse(await orchestrator.handleGetTrackCues(msg.baseKey, msg.translationKey));

@@ -207,13 +207,105 @@ export function parseSrt(input: string): ParsedSubtitleResult {
   return parseTimedBlocks(input, 'srt');
 }
 
-/** 自动识别并解析 VTT 或 SRT 文本 */
+function readTtmlAttr(attrs: string, name: string): string | undefined {
+  const re = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i');
+  const m = re.exec(attrs);
+  return m ? (m[1] ?? m[2]) : undefined;
+}
+
+function parseTtmlTimeToMs(raw: string | undefined, tickRate: number): number {
+  if (!raw) return Number.NaN;
+  const trimmed = raw.trim();
+  if (!trimmed) return Number.NaN;
+
+  // Offset time expressions: e.g. "4.0s", "1250ms", "1.5m", "0.5h", "12345678t"
+  const offsetMatch = /^(\d+(?:\.\d+)?)(ms|s|m|h|t)$/i.exec(trimmed);
+  if (offsetMatch) {
+    const val = Number.parseFloat(offsetMatch[1]);
+    if (!Number.isFinite(val)) return Number.NaN;
+    const unit = offsetMatch[2].toLowerCase();
+    if (unit === 'ms') return Math.round(val);
+    if (unit === 's') return Math.round(val * 1000);
+    if (unit === 'm') return Math.round(val * 60_000);
+    if (unit === 'h') return Math.round(val * 3_600_000);
+    if (unit === 't') return Math.round((val / Math.max(1, tickRate)) * 1000);
+  }
+
+  // Clock time with frames: HH:MM:SS:ff (assume 30 fps)
+  const frameMatch = /^(\d{1,2}):(\d{2}):(\d{2}):(\d{1,3})$/.exec(trimmed);
+  if (frameMatch) {
+    const h = Number.parseInt(frameMatch[1], 10);
+    const m = Number.parseInt(frameMatch[2], 10);
+    const s = Number.parseInt(frameMatch[3], 10);
+    const f = Number.parseInt(frameMatch[4], 10);
+    if ([h, m, s, f].every(Number.isFinite)) {
+      return ((h * 60 + m) * 60 + s) * 1000 + Math.round((f * 1000) / 30);
+    }
+  }
+
+  return parseTimestampToMs(trimmed);
+}
+
+/** 解析 TTML / DFXP XML 字幕（兼容 Coursera / Vimeo / Dash.js / Shaka 等播放器） */
+export function parseTtml(xml: string): ParsedSubtitleResult {
+  if (!xml || typeof xml !== 'string') {
+    return { words: [], cues: [], hasWordTimestamps: false, timingPrecision: 'cue' };
+  }
+  const tickMatch = /tickRate\s*=\s*["'](\d+)["']/i.exec(xml);
+  const tickRate = tickMatch ? Math.max(1, Number.parseInt(tickMatch[1], 10)) : 10_000_000;
+
+  const cues: RawCue[] = [];
+  const pRe = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = pRe.exec(xml)) !== null) {
+    const attrs = match[1] ?? '';
+    const inner = match[2] ?? '';
+    const beginAttr = readTtmlAttr(attrs, 'begin');
+    const endAttr = readTtmlAttr(attrs, 'end');
+    const durAttr = readTtmlAttr(attrs, 'dur');
+
+    const startMs = parseTtmlTimeToMs(beginAttr, tickRate);
+    if (!Number.isFinite(startMs) || startMs < 0) continue;
+
+    let endMs = parseTtmlTimeToMs(endAttr, tickRate);
+    if (!Number.isFinite(endMs)) {
+      const durMs = parseTtmlTimeToMs(durAttr, tickRate);
+      endMs = Number.isFinite(durMs) && durMs > 0 ? startMs + durMs : startMs + 2500;
+    }
+    endMs = Math.max(startMs + 80, endMs);
+
+    const withSpaces = inner.replace(/<br\s*\/?>/gi, ' ');
+    const text = sanitizeSubtitleText(decodeHtmlEntities(stripMarkupTags(withSpaces)));
+    if (!text) continue;
+
+    cues.push({
+      id: `ttml-${cues.length}-${Math.round(startMs)}`,
+      startMs: Math.round(startMs),
+      endMs: Math.round(endMs),
+      text,
+    });
+  }
+
+  cues.sort((a, b) => a.startMs - b.startMs);
+  return {
+    words: [],
+    cues,
+    hasWordTimestamps: false,
+    timingPrecision: 'cue',
+  };
+}
+
+/** 自动识别并解析 VTT、SRT 或 TTML 文本 */
 export function parseSubtitleText(input: string, filename?: string): ParsedSubtitleResult {
   const lower = (filename ?? '').toLowerCase();
   if (lower.endsWith('.srt')) return parseSrt(input);
   if (lower.endsWith('.vtt') || lower.endsWith('.webvtt')) return parseWebVtt(input);
+  if (lower.endsWith('.ttml') || lower.endsWith('.dfxp')) return parseTtml(input);
   const trimmed = input.replace(/^\uFEFF/, '').trimStart();
   if (trimmed.startsWith('WEBVTT')) return parseWebVtt(input);
+  if (/<tt\b/i.test(trimmed.slice(0, 400)) && /<p\b[^>]*\bbegin\s*=/i.test(trimmed)) {
+    return parseTtml(input);
+  }
   // 含逗号毫秒视为 SRT，否则按 VTT 解析
   if (/\d{2}:\d{2}:\d{2},\d{3}\s*-->/.test(trimmed)) return parseSrt(input);
   return parseWebVtt(input);

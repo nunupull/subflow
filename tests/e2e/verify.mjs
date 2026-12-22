@@ -5079,6 +5079,212 @@ async function runBrowserE2E() {
     });
 
     // --------------------------------------------------------
+    // Scenario 38: Native Subtitle Detection Resilience (No False "无字幕" / ASR_NOT_CONFIGURED)
+    // --------------------------------------------------------
+    await runCheck(
+      '38. Native subtitle resilience (Bilibili SSR list, YouTube stale SPA async player, dynamic HTML5 <track>)',
+      async () => {
+        mock.resetChaos();
+        mock.resetStats();
+
+        const beforeSettings = await sendBgMessage(extHelperPage, { type: 'GET_SETTINGS' });
+        assert(beforeSettings?.ok, 'GET_SETTINGS failed before Check 38');
+        const origAsrProfiles = beforeSettings.data.asr.profiles;
+        // Clear all ASR API keys so any false "no subtitles" detection immediately fails with ASR_NOT_CONFIGURED!
+        await sendBgMessage(extHelperPage, {
+          type: 'UPDATE_SETTINGS',
+          patch: {
+            asr: {
+              profiles: origAsrProfiles.map((p) => ({ ...p, apiKey: '' })),
+            },
+          },
+        });
+        await sendBgMessage(extHelperPage, { type: 'DELETE_CACHE_VIDEO', videoKey: 'bilibili:BV1ssrOnly:20001' });
+        await sendBgMessage(extHelperPage, { type: 'DELETE_CACHE_VIDEO', videoKey: 'youtube:bluray:main' });
+
+        try {
+          // 38a. Bilibili SSR videoData.subtitle.list + /bfs/subtitle/ manual CC (zero /x/player/wbi/v2 calls)
+          const biliSsrPage = await context.newPage();
+          const biliSsrErrors = attachErrorCollector(biliSsrPage);
+          try {
+            await biliSsrPage.goto(`${mock.origin}/bilibili?bvid=BV1ssrOnly&p=1&ssr_list=1`, {
+              waitUntil: 'domcontentloaded',
+            });
+            await biliSsrPage.waitForSelector('.bpx-player-container', { timeout: 10000 });
+            const biliTabId = await extHelperPage.evaluate(async () => {
+              const tabs = await chrome.tabs.query({});
+              return tabs.find((t) => (t.url || '').includes('BV1ssrOnly'))?.id ?? null;
+            });
+            assert(biliTabId !== null, 'Could not resolve BV1ssrOnly tabId');
+
+            const biliTabState = await waitForCondition(
+              async () => {
+                const st = await sendBgMessage(extHelperPage, {
+                  type: 'GET_TAB_STATE',
+                  tabId: biliTabId,
+                });
+                return st?.ok && st.data?.state?.hasNativeSubtitles ? st.data : null;
+              },
+              { timeoutMs: 8000, intervalMs: 120, label: 'Bilibili SSR subtitle.list hasNativeSubtitles=true' },
+            );
+            assert(
+              (biliTabState.videoContext?.nativeTracks?.length ?? 0) >= 1,
+              `Expected >= 1 track from SSR subtitle.list, got ${JSON.stringify(biliTabState.videoContext)}`,
+            );
+
+            // On Bilibili with manual CC (manual_sub) + inline control slot, TriggerPill intentionally hides itself
+            // (instead of showing the no_sub "开启实时识别" pill) and surfaces generation via sf-control-btn -> QuickPopover!
+            const biliPill = biliSsrPage.locator('[data-testid="sf-trigger-pill"]').first();
+            if (await biliPill.isVisible().catch(() => false)) {
+              const biliPillText = await biliPill.innerText();
+              assert(
+                !/实时识别|无字幕/.test(biliPillText),
+                `Bilibili SSR manual CC falsely showed no-subtitle pill: "${biliPillText}"`,
+              );
+              await biliPill.click();
+            } else {
+              const ctrlBtn = biliSsrPage.locator('[data-testid="sf-control-btn"]').first();
+              await ctrlBtn.waitFor({ state: 'visible', timeout: 8000 });
+              await ctrlBtn.click();
+              const popReqBtn = biliSsrPage
+                .locator('[data-testid="sf-quick-popover"] button')
+                .filter({ hasText: /生成|AI\s*字幕/ })
+                .first();
+              await popReqBtn.waitFor({ state: 'visible', timeout: 5000 });
+              await popReqBtn.click();
+              await closePopoverIfOpen(biliSsrPage);
+            }
+
+            const biliOv = await waitForCondition(
+              async () => {
+                await seekVideo(biliSsrPage, '#bili-video', 1.2);
+                const ov = await getSubtitleOverlayText(biliSsrPage);
+                return /[\u4e00-\u9fff]{4,}/.test(ov.translated) ? ov : null;
+              },
+              { timeoutMs: 10000, intervalMs: 150, label: 'Bilibili SSR manual CC bilingual subtitle rendered' },
+            );
+            assert(biliOv.translated.length >= 4, 'Bilibili SSR subtitle translation missing');
+            assert(
+              biliSsrErrors.pageErrors.length === 0,
+              `38a pageerror(s): ${biliSsrErrors.pageErrors.join(' | ')}`,
+            );
+          } finally {
+            await biliSsrPage.close().catch(() => {});
+          }
+
+          // 38b. YouTube SPA navigation where window.ytInitialPlayerResponse stays STALE on demo123,
+          //      while #movie_player.getPlayerResponse() hydrates bluray 350ms after yt-navigate-finish on document
+          const ytSpaPage = await context.newPage();
+          const ytSpaErrors = attachErrorCollector(ytSpaPage);
+          try {
+            await ytSpaPage.goto(`${mock.origin}/youtube?v=demo123`, { waitUntil: 'domcontentloaded' });
+            await ytSpaPage.waitForSelector('#movie_player', { timeout: 10000 });
+            // demo123 is already cached (ready -> pill hidden), so wait for overlay host mount before SPA click
+            await ytSpaPage.locator('[data-subflow-host="overlay"]').first().waitFor({ state: 'attached', timeout: 8000 });
+
+            await ytSpaPage.locator('#btn-spa-stale-async').click();
+            await waitForCondition(() => ytSpaPage.url().includes('v=bluray'), {
+              timeoutMs: 5000,
+              label: 'SPA URL change to bluray',
+            });
+
+            const ytTabId = await extHelperPage.evaluate(async () => {
+              const tabs = await chrome.tabs.query({});
+              return tabs.find((t) => (t.url || '').includes('v=bluray'))?.id ?? null;
+            });
+            assert(ytTabId !== null, 'Could not resolve bluray SPA tabId');
+
+            await waitForCondition(
+              async () => {
+                const st = await sendBgMessage(extHelperPage, {
+                  type: 'GET_TAB_STATE',
+                  tabId: ytTabId,
+                });
+                return st?.ok &&
+                  st.data?.state?.videoKey === 'youtube:bluray:main' &&
+                  st.data?.state?.hasNativeSubtitles
+                  ? st.data
+                  : null;
+              },
+              { timeoutMs: 8000, intervalMs: 150, label: 'YouTube stale SPA async hydration detected native subtitles' },
+            );
+
+            const ytPill = ytSpaPage.locator('[data-testid="sf-trigger-pill"]').first();
+            await ytPill.waitFor({ state: 'visible', timeout: 8000 });
+            await ytPill.click();
+
+            const ytOv = await waitForCondition(
+              async () => {
+                await seekVideo(ytSpaPage, '#yt-video', 2.0);
+                const ov = await getSubtitleOverlayText(ytSpaPage);
+                return /[\u4e00-\u9fff]{4,}/.test(ov.translated) ? ov : null;
+              },
+              { timeoutMs: 10000, intervalMs: 150, label: 'YouTube stale SPA bilingual subtitle rendered' },
+            );
+            assert(ytOv.translated.length >= 4, 'YouTube stale SPA subtitle translation missing');
+            assert(
+              ytSpaErrors.trustedTypeErrors.length === 0 && ytSpaErrors.pageErrors.length === 0,
+              `38b errors: ${[...ytSpaErrors.trustedTypeErrors, ...ytSpaErrors.pageErrors].join(' | ')}`,
+            );
+          } finally {
+            await ytSpaPage.close().catch(() => {});
+          }
+
+          // 38c. Dynamic HTML5 <track> inserted 450ms after page mount (MutationObserver)
+          const dynPage = await context.newPage();
+          const dynErrors = attachErrorCollector(dynPage);
+          try {
+            await dynPage.goto(`${mock.origin}/html5-dynamic-vtt`, { waitUntil: 'domcontentloaded' });
+            await dynPage.waitForSelector('#dyn-video', { timeout: 10000 });
+            const dynTabId = await extHelperPage.evaluate(async () => {
+              const tabs = await chrome.tabs.query({});
+              return tabs.find((t) => (t.url || '').includes('html5-dynamic-vtt'))?.id ?? null;
+            });
+            assert(dynTabId !== null, 'Could not resolve html5-dynamic-vtt tabId');
+
+            await waitForCondition(
+              async () => {
+                const st = await sendBgMessage(extHelperPage, {
+                  type: 'GET_TAB_STATE',
+                  tabId: dynTabId,
+                });
+                return st?.ok && st.data?.state?.hasNativeSubtitles ? st.data : null;
+              },
+              { timeoutMs: 8000, intervalMs: 150, label: 'Dynamic HTML5 <track> detected hasNativeSubtitles=true' },
+            );
+
+            const dynPill = dynPage.locator('[data-testid="sf-trigger-pill"]').first();
+            await dynPill.waitFor({ state: 'visible', timeout: 8000 });
+            await dynPill.click();
+
+            const dynOv = await waitForCondition(
+              async () => {
+                await seekVideo(dynPage, '#dyn-video', 1.5);
+                const ov = await getSubtitleOverlayText(dynPage);
+                return /[\u4e00-\u9fff]{4,}/.test(ov.translated) ? ov : null;
+              },
+              { timeoutMs: 10000, intervalMs: 150, label: 'Dynamic HTML5 <track> bilingual subtitle rendered' },
+            );
+            assert(dynOv.translated.length >= 4, 'Dynamic HTML5 <track> subtitle translation missing');
+            assert(
+              dynErrors.pageErrors.length === 0,
+              `38c pageerror(s): ${dynErrors.pageErrors.join(' | ')}`,
+            );
+          } finally {
+            await dynPage.close().catch(() => {});
+          }
+
+          return 'biliSsrList=ok, ytStaleSpaAsync=ok, html5DynamicTrack=ok (0 ASR keys needed)';
+        } finally {
+          await sendBgMessage(extHelperPage, {
+            type: 'UPDATE_SETTINGS',
+            patch: { asr: { profiles: origAsrProfiles } },
+          });
+        }
+      },
+    );
+
+    // --------------------------------------------------------
     // Scenario 9: Error state (sk-bad -> 401 -> Chinese error toast + fix button)
     // --------------------------------------------------------
     await runCheck('9. Error state: sk-bad 401 shows clear Chinese error & fix action', async () => {

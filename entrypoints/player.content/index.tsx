@@ -77,6 +77,7 @@ function removeStaleHosts(root: ParentNode): void {
 
 export default defineContentScript({
   matches: ['https://*/*', 'http://*/*'],
+  allFrames: true,
   runAt: 'document_idle',
   cssInjectionMode: 'ui',
   async main(ctx) {

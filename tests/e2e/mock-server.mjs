@@ -1886,6 +1886,7 @@ function renderYoutubeHtml(origin, videoId, scene = '') {
             <button type="button" class="yt-btn" id="btn-fetch-timedtext">Fetch Timedtext (json3)</button>
             <button type="button" class="yt-btn" id="btn-spa-next">SPA Navigate → demo456 (No Captions)</button>
             <button type="button" class="yt-btn" id="btn-spa-prev">SPA Navigate ← demo123</button>
+            <button type="button" class="yt-btn" id="btn-spa-stale-async">SPA Navigate → bluray (Stale ytInitial + Async Player)</button>
             <button type="button" class="yt-btn" id="btn-toggle-autohide">Toggle Autohide</button>
             <button type="button" class="yt-btn" id="btn-yt-fullscreen">YT App Fullscreen (ytd-app)</button>
             <button type="button" class="yt-btn" id="btn-inner-fullscreen">Inner Child Fullscreen</button>
@@ -1979,6 +1980,26 @@ function renderYoutubeHtml(origin, videoId, scene = '') {
 
       document.getElementById('btn-spa-next').addEventListener('click', function () { spaNavigate('demo456'); });
       document.getElementById('btn-spa-prev').addEventListener('click', function () { spaNavigate('demo123'); });
+      document.getElementById('btn-spa-stale-async').addEventListener('click', function () {
+        // Real YouTube SPA behavior: window.ytInitialPlayerResponse stays stale on previous video,
+        // while #movie_player.getPlayerResponse() hydrates asynchronously after yt-navigate-finish on document.
+        var prevResp = window.ytInitialPlayerResponse;
+        var nextVid = 'bluray';
+        var nextResp = window.__MOCK_YT_RESPONSES[nextVid];
+        currentVid = nextVid;
+        player.getPlayerResponse = function () { return prevResp; };
+        history.pushState({ videoId: nextVid }, '', '/youtube?v=' + nextVid);
+        document.title = nextResp.videoDetails.title + ' - YouTube Mock';
+        titleEl.textContent = nextResp.videoDetails.title;
+        try { video.currentTime = 0; } catch (e) {}
+        document.dispatchEvent(new CustomEvent('yt-navigate-finish', { detail: { videoId: nextVid } }));
+        statusEl.textContent = 'spa-stale -> ' + nextVid + ' (hydrating...)';
+        setTimeout(function () {
+          player.getPlayerResponse = function () { return nextResp; };
+          document.dispatchEvent(new CustomEvent('yt-page-data-updated', { detail: { videoId: nextVid } }));
+          statusEl.textContent = 'spa-stale -> ' + nextVid + ' (hydrated)';
+        }, 350);
+      });
       document.getElementById('btn-toggle-autohide').addEventListener('click', function () {
         player.classList.toggle('ytp-autohide');
       });
@@ -2030,7 +2051,7 @@ function renderYoutubeHtml(origin, videoId, scene = '') {
 </html>`;
 }
 
-function renderBilibiliHtml(bvid, page) {
+function renderBilibiliHtml(bvid, page, ssrListOnly = false) {
   const safeBvid = bvid || 'BV1demo';
   const safeP = Number.parseInt(String(page || '1'), 10) || 1;
   const cid = safeP === 1 ? 20001 : 20000 + safeP;
@@ -2047,6 +2068,23 @@ function renderBilibiliHtml(bvid, page) {
       duration: 45,
       owner: { name: 'SubFlow Tech' },
       pages: [{ page: safeP, cid, part: `Part ${safeP}` }],
+      ...(ssrListOnly
+        ? {
+            subtitle: {
+              allow_submit: false,
+              list: [
+                {
+                  id: 99001,
+                  id_str: '99001',
+                  lan: 'en-US',
+                  lan_doc: '英语',
+                  subtitle_url: '/bfs/subtitle/manual-ssr.json',
+                  type: 0,
+                },
+              ],
+            },
+          }
+        : {}),
     },
   };
 
@@ -2202,24 +2240,28 @@ function renderBilibiliHtml(bvid, page) {
       document.getElementById('btn-bili-exit-fullscreen').addEventListener('click', function () {
         if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
       });
-      setTimeout(function () {
-        fetch('/x/player/wbi/v2?bvid=${encodeURIComponent(safeBvid)}&cid=${cid}')
-          .then(function (r) { return r.json(); })
-          .then(function (info) {
-            statusEl.textContent = 'wbi/v2 loaded';
-            var subs = info && info.data && info.data.subtitle && info.data.subtitle.subtitles;
-            if (Array.isArray(subs) && subs.length > 0 && subs[0].subtitle_url) {
-              return fetch(subs[0].subtitle_url)
-                .then(function (r) { return r.json(); })
-                .then(function (subJson) {
-                  statusEl.textContent = 'wbi/v2 + ai_subtitle loaded (' + (subJson.body ? subJson.body.length : 0) + ' cues)';
-                });
-            }
-          })
-          .catch(function (err) {
-            statusEl.textContent = 'error: ' + err.message;
-          });
-      }, 200);
+      if (${ssrListOnly ? 'true' : 'false'}) {
+        statusEl.textContent = 'ssr-list-only ready';
+      } else {
+        setTimeout(function () {
+          fetch('/x/player/wbi/v2?bvid=${encodeURIComponent(safeBvid)}&cid=${cid}')
+            .then(function (r) { return r.json(); })
+            .then(function (info) {
+              statusEl.textContent = 'wbi/v2 loaded';
+              var subs = info && info.data && info.data.subtitle && info.data.subtitle.subtitles;
+              if (Array.isArray(subs) && subs.length > 0 && subs[0].subtitle_url) {
+                return fetch(subs[0].subtitle_url)
+                  .then(function (r) { return r.json(); })
+                  .then(function (subJson) {
+                    statusEl.textContent = 'wbi/v2 + ai_subtitle loaded (' + (subJson.body ? subJson.body.length : 0) + ' cues)';
+                  });
+              }
+            })
+            .catch(function (err) {
+              statusEl.textContent = 'error: ' + err.message;
+            });
+        }, 200);
+      }
     })();
   </script>
 </body>
@@ -2589,6 +2631,43 @@ function renderHtml5VttHtml() {
         if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
       });
     })();
+  </script>
+</body>
+</html>`;
+}
+
+function renderHtml5DynamicVttHtml() {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Generic HTML5 Video (Dynamic Track Injection) - Mock</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px 48px; background: #0f1117; color: #e5e7eb; font-family: system-ui, sans-serif; }
+    h1 { font-size: 20px; margin: 0 0 18px 0; }
+    #dyn-wrapper { position: relative; width: 800px; height: 450px; background: #000; border-radius: 10px; overflow: hidden; }
+    #dyn-video { width: 100%; height: 100%; display: block; object-fit: cover; }
+    #dyn-status { margin-top: 10px; font-size: 12px; color: #9ca3af; }
+  </style>
+</head>
+<body>
+  <h1>Generic HTML5 Player — Dynamic Late Track Injection</h1>
+  <div id="dyn-wrapper">
+    <video id="dyn-video" src="/media/demo" poster="/media/poster-html5.svg" controls muted playsinline preload="auto" crossorigin="anonymous"></video>
+  </div>
+  <div id="dyn-status">initial: no track</div>
+  <script>
+    setTimeout(function () {
+      var video = document.getElementById('dyn-video');
+      var tr = document.createElement('track');
+      tr.kind = 'subtitles';
+      tr.srclang = 'en';
+      tr.label = 'English';
+      tr.src = '/sample.vtt';
+      video.appendChild(tr);
+      document.getElementById('dyn-status').textContent = 'dynamic track appended';
+    }, 450);
   </script>
 </body>
 </html>`;
@@ -3443,12 +3522,13 @@ export async function startMockServer(options = {}) {
           (pathname.startsWith('/video/') ? pathname.split('/')[2] : 'BV1demo') ||
           'BV1demo';
         const p = reqUrl.searchParams.get('p') || '1';
-        record('GET', pathname + reqUrl.search, 'bilibili-page');
+        const ssrListOnly = reqUrl.searchParams.get('ssr_list') === '1';
+        record('GET', pathname + reqUrl.search, `bilibili-page${ssrListOnly ? '(ssr-list)' : ''}`);
         res.writeHead(200, {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-store',
         });
-        res.end(renderBilibiliHtml(bvid, p));
+        res.end(renderBilibiliHtml(bvid, p, ssrListOnly));
         return;
       }
       if (pathname === '/x-feed' || pathname.startsWith('/i/status/')) {
@@ -3481,6 +3561,15 @@ export async function startMockServer(options = {}) {
           'Cache-Control': 'no-store',
         });
         res.end(renderHtml5VttHtml());
+        return;
+      }
+      if (pathname === '/html5-dynamic-vtt') {
+        record('GET', pathname, 'html5-dynamic-vtt');
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
+        res.end(renderHtml5DynamicVttHtml());
         return;
       }
       if (pathname === '/magazine-ambient') {
@@ -3686,10 +3775,14 @@ export async function startMockServer(options = {}) {
         });
         return;
       }
-      if (pathname === '/aisubtitle/demo.json') {
+      if (pathname === '/aisubtitle/demo.json' || pathname === '/bfs/subtitle/manual-ssr.json') {
         stats.biliSubtitleCalls++;
         record('GET', pathname, 'bili-sub');
-        sendJson(res, 200, buildBilibiliSubtitleJson());
+        const sub = buildBilibiliSubtitleJson();
+        if (pathname.includes('/bfs/subtitle/')) {
+          sub.type = 'subtitle';
+        }
+        sendJson(res, 200, sub);
         return;
       }
       if (pathname === '/sample.vtt') {

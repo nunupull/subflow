@@ -2,6 +2,18 @@
 
 本项目遵循语义化版本规范：兼容问题修复递增修订号（如 `1.0.1`），向后兼容的体验或功能增强递增次版本号（如 `1.1.0`），涉及不兼容存储或架构调整递增主版本号（如 `2.0.0`）。
 
+## [1.0.3] - 2026-12-23
+
+### 修复
+- **跨 Service Worker 休眠的原生字幕状态保留与按需实时探测**：在 `chrome.storage.session` 持久化各标签页 `VideoContext`，播放器与弹窗发起 `REQUEST_AI_SUBTITLE` 时随请求附带当前上下文；若后台刚被 Chrome 回收唤醒或尚未同步到原生轨道，自动向页面发送 `PROBE_NATIVE_SUBTITLES` 触发实时探测与 HTML5 轨道重扫，避免原本有字幕的视频被误判为「无字幕」并要求配置 ASR 密钥。
+- **YouTube SPA 切集与异步水合防过期快照**：校验 `ytInitialPlayerResponse` 与当前 URL 的 `videoId` 一致性，同时监听 `document` 与 `window` 上的 `yt-navigate-finish` / `yt-page-data-updated` / `yt-player-updated` 并分阶段补拉快照；当响应暂缺字幕直链时自动读取 `#movie_player` 的 `captions.tracklist` 轨道表并交由页面上下文拉取。
+- **Bilibili SSR 字幕列表、人工 CC、分 P 与内嵌页兼容**：支持解析 `__INITIAL_STATE__.videoData.subtitle.list` 与人工字幕 `/bfs/subtitle/` 路径，放宽 `av`/`ep`/`ss` 与大小写 `bv` 校验，修正多 P 视频读取对应分 P `cid` 的逻辑，并在 `pN` 细化为真实 `cid` 时保留已捕获字幕载荷；补充 `player.bilibili.com` 嵌入页适配与按需接口探测。
+- **全站字幕网络捕获、动态 `<track>`、iframe 与多格式解析**：主世界桥接分离元数据存储（防止被 VTT 分片挤出环形缓存），放宽至全站只读网络监听与 `allFrames: true` 以覆盖课程站、HLS/Shaka/Video.js 站点及站外内嵌视频框，同时新增动态 `<track>` 的 `MutationObserver`、早期资源 `PerformanceResourceTiming` 补采，以及 `SRT` 与 `TTML`/`DFXP` XML 原生字幕解析；普通文章页静音循环装饰 `<video>` 继续保持零注入。
+
+### 工程与兼容性
+- **回归测试与端到端校验**：新增 `tests/unit/native-subtitle-detection.test.ts` 与 Chromium 端到端 Check 38，覆盖 Bilibili SSR 列表、YouTube 过期快照 SPA 切集、冷启动后台探测、分 P 键细化与动态 `<track>` 注入场景。
+- **数据兼容性**：从 `1.0.0`～`1.0.2` 覆盖升级后，保存在 `chrome.storage.local` 的 API Key、自定义领域专家与样式设置，以及 `IndexedDB` 中已置顶的视频术语表与历史字幕缓存均完整保留。
+
 ## [1.0.2] - 2026-12-22
 
 ### 修复

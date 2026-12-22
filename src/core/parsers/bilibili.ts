@@ -75,16 +75,34 @@ export function parseBilibiliPlayerInfo(
   }
 
   const data = asRecord(root.data) ?? root;
-  const bvid = typeof data.bvid === 'string' ? data.bvid : undefined;
-  const aid = data.aid !== undefined && data.aid !== null ? String(data.aid) : undefined;
-  const cid = data.cid !== undefined && data.cid !== null ? String(data.cid) : undefined;
+  const videoData = asRecord(data.videoData);
+  const bvid =
+    typeof data.bvid === 'string'
+      ? data.bvid
+      : typeof videoData?.bvid === 'string'
+        ? videoData.bvid
+        : undefined;
+  const rawAid = data.aid ?? videoData?.aid;
+  const aid = rawAid !== undefined && rawAid !== null ? String(rawAid) : undefined;
+  const rawCid = data.cid ?? videoData?.cid;
+  const cid = rawCid !== undefined && rawCid !== null ? String(rawCid) : undefined;
 
-  const subtitle = asRecord(data.subtitle);
+  const subtitle = asRecord(data.subtitle) ?? asRecord(videoData?.subtitle);
   const needLoginSubtitle = Boolean(
-    data.need_login_subtitle ?? subtitle?.need_login_subtitle ?? false,
+    data.need_login_subtitle ??
+      videoData?.need_login_subtitle ??
+      subtitle?.need_login_subtitle ??
+      false,
   );
 
-  const list = Array.isArray(subtitle?.subtitles) ? subtitle.subtitles : [];
+  // 兼容 /x/player/wbi/v2 的 subtitle.subtitles 与 SSR __INITIAL_STATE__.videoData.subtitle.list
+  const list = Array.isArray(subtitle?.subtitles)
+    ? subtitle.subtitles
+    : Array.isArray(subtitle?.list)
+      ? subtitle.list
+      : Array.isArray(data.subtitles)
+        ? data.subtitles
+        : [];
   const captionTracks: NativeCaptionTrackInfo[] = [];
 
   for (let i = 0; i < list.length; i++) {
