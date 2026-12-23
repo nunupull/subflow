@@ -177,3 +177,40 @@ export async function copyTextSafe(text: string): Promise<boolean> {
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
+
+export function startVisibilityAwareInterval(
+  callback: () => void,
+  intervalMs: number,
+  options: { runOnResume?: boolean; isPaused?: () => boolean } = {},
+): () => void {
+  let timerId: number | null = null;
+  const stop = () => {
+    if (timerId !== null) {
+      window.clearInterval(timerId);
+      timerId = null;
+    }
+  };
+  const start = () => {
+    if (timerId !== null || document.hidden) return;
+    timerId = window.setInterval(() => {
+      if (document.hidden || options.isPaused?.()) return;
+      callback();
+    }, intervalMs);
+  };
+  const onVisibility = () => {
+    if (document.hidden) {
+      stop();
+    } else {
+      if (options.runOnResume && !options.isPaused?.()) {
+        callback();
+      }
+      start();
+    }
+  };
+  start();
+  document.addEventListener('visibilitychange', onVisibility);
+  return () => {
+    stop();
+    document.removeEventListener('visibilitychange', onVisibility);
+  };
+}

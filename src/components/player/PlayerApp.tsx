@@ -33,6 +33,7 @@ import {
   loadPlayerLocalPrefs,
   savePlayerLocalPrefs,
   sendBgMessage,
+  startVisibilityAwareInterval,
   triggerFileDownload,
   type PlayerLocalPrefs,
 } from './runtime';
@@ -212,12 +213,11 @@ export function PlayerApp(props: PlayerAppProps): React.ReactElement {
 
     video.addEventListener('timeupdate', enforceLoop);
     video.addEventListener('seeked', enforceLoop);
-    const intervalId = window.setInterval(enforceLoop, 60);
-
+    const stopLoopTimer = startVisibilityAwareInterval(enforceLoop, 60, { runOnResume: true, isPaused: () => video.paused });
     return () => {
       video.removeEventListener('timeupdate', enforceLoop);
       video.removeEventListener('seeked', enforceLoop);
-      window.clearInterval(intervalId);
+      stopLoopTimer();
     };
   }, [loopCue, settings.display.offsetMs, video]);
 

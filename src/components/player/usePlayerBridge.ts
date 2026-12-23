@@ -23,7 +23,7 @@ import type {
   TimeRangeMs,
   VideoContext,
 } from '@/shared/types';
-import { isExtensionContextValid, mergeCues, sendBgMessage } from './runtime';
+import { isExtensionContextValid, mergeCues, sendBgMessage, startVisibilityAwareInterval } from './runtime';
 
 const NATIVE_TRACK_LABEL_PREFIX = 'SubFlow';
 const KEEPALIVE_PORT_NAME = 'subflow-keepalive-port';
@@ -1152,20 +1152,19 @@ export function usePlayerBridge(options: PlayerBridgeOptions): PlayerBridgeState
     connectKeepalivePort();
 
     const pingInterval = window.setInterval(sendPing, KEEPALIVE_PING_INTERVAL_MS);
-
-    const reconcileInterval = window.setInterval(() => {
-      if (disposed || !isExtensionContextValid()) return;
+    const reconcileOnce = () => {
+      if (disposed || document.hidden || !isExtensionContextValid()) return;
       if (!isJobActivelyProcessing(jobStateRef.current) || selfHealInFlightRef.current) return;
       void sendBgMessage({ type: 'GET_TAB_STATE' }).then((res) => {
         if (disposed || !res.ok || !res.data) return;
         reconcileRemoteState(res.data.state, res.data.cues);
       });
-    }, TAB_STATE_RECONCILE_INTERVAL_MS);
-
+    };
+    const stopReconcile = startVisibilityAwareInterval(reconcileOnce, TAB_STATE_RECONCILE_INTERVAL_MS, { runOnResume: true });
     return () => {
       disposed = true;
       window.clearInterval(pingInterval);
-      window.clearInterval(reconcileInterval);
+      stopReconcile();
       window.clearTimeout(reconnectTimer);
       if (currentPort) {
         const portToClose = currentPort;
