@@ -2,6 +2,17 @@
 
 本项目遵循语义化版本规范：兼容问题修复递增修订号（如 `1.0.1`），向后兼容的体验或功能增强递增次版本号（如 `1.1.0`），涉及不兼容存储或架构调整递增主版本号（如 `2.0.0`）。
 
+## [1.0.5] - 2026-12-24
+
+### 修复
+- **扩展更新/重载后已打开视频标签页自动自愈注入**：在 `manifest.permissions` 补充 `scripting`（并补齐 `https://music.youtube.com/*` 主机权限），新增 `src/runtime/tab-reinject.ts`；当扩展完成安装、更新或 Service Worker 重启，或用户打开弹窗 / 发起字幕请求时，后台先向 frame 0 发送 `SUBFLOW_CONTENT_PING` 探活，若旧内容脚本已因扩展重载失活则自动按序补注 `main-bridge.js`（`MAIN` world）与 `player.js`（幂等清理失效宿主节点），已打开的 YouTube / Bilibili / X 标签页无需手动刷新即可恢复视频探测。
+- **YouTube Watch / Radio Mix 播放器选择器隔离与 SPA 生命周期补扫**：`YouTubeAdapter.findVideoElement` 与 `findPlayerContainer` 仅在 `/shorts/` 路由优先匹配 `#shorts-player`，在 `/watch?v=...&list=RD...&index=1` 等常规播放页排除休眠的 `<ytd-shorts>` 与首页/搜索悬停 `#inline-preview-player`（`<ytd-video-preview>`），直接锁定主播放器 `#movie_player`；`observeSpaNavigation` 在 `yt-navigate-finish`、`yt-page-data-updated` 与 `yt-player-updated` 事件到达时即使 `location.href` 已提前变更也无条件触发重扫；`entrypoints/player.content/index.tsx` 修复挂载并发丢弃问题并新增分阶段重扫、顶层 `SUBFLOW_CONTENT_PING` 与未挂载态 `PROBE_NATIVE_SUBTITLES` 响应。
+- **URL 推导视频上下文与 YouTube Watch HTML 字幕轨兜底**：新增 `src/runtime/tab-url-context.ts`，当弹窗或后台在内容脚本尚未水合或 SPA 切集滞后期间收到 `GET_TAB_STATE` / `REQUEST_AI_SUBTITLE` 时，主动校验当前标签页 URL 推导的 `videoKey`（优先定向探测 frame 0 再回退跨站嵌入 iframe），若 DOM 尚未吐出字幕轨则从 Watch 页 HTML 平衡括号解析 `ytInitialPlayerResponse` 补全标题、时长与原生字幕轨，彻底消除有效视频页误报「未检测到视频」的情况。
+
+### 工程与兼容性
+- **三层真实样本测试与端到端校验**：新增 `tests/unit/tab-detection-resilience.test.ts`（8 项测试，覆盖 YouTube Radio Mix 休眠 Shorts + 悬停预览干扰、SPA 同 URL 生命周期补扫、URL 推导与转义引号 Watch HTML 字幕轨解析、Shorts 路由优先与文章页静音循环背景视频零注入）及真实 Chromium Playwright 端到端 Check 40，共 25 个测试文件 170 项单元测试与 40 项端到端检查全部通过。
+- **数据兼容性**：从 `1.0.0`～`1.0.4` 覆盖升级后，保存在 `chrome.storage.local` 的 API Key、自定义领域专家与样式设置，以及 `IndexedDB` 中的视频术语表与历史字幕缓存均完整保留。
+
 ## [1.0.4] - 2026-12-24
 
 ### 修复

@@ -47,7 +47,7 @@ node tests/e2e/verify.mjs
 
 ## 4. 每轮发布结束留存四行记录
 
-- **本轮版本与发布链接**：`v1.0.4`（`https://github.com/nunupull/subflow/releases/tag/v1.0.4`）
-- **这次解决了哪一个实际观看或处理字幕的问题**：修复 YouTube 现场演出/音乐视频及 Radio Mix 列表中的多源音画不同步问题（舞台标签 `[拍手]`/`[音楽]` 粘连、歌唱长拖音被按口语截断、日语黏着语素中劈与跨停顿提前显示、句内多秒器乐间奏冻结、贴片广告 `.ad-showing` 共用 `<video>` 污染时钟，以及升级后继续命中旧版 `v2` 错位缓存）。
-- **哪项验证已通过，哪项尚未验证**：24 个测试文件共 162 项单元测试（含三层真实样本回归）、10 倍规模解析与断句压测（`P50 = 4.99ms`，`P99 = 10.37ms`）、真实 Chromium Playwright 全量 39 项端到端测试（含 Check 39 广告隔离与 Check 24 文章页零注入）、单文件棘轮收紧及 `npm run verify:release` 全部通过；超长视频在高频 `429` 限流叠加连续拖动进度条下的极端压力场景留待下一轮专项验证。
-- **下一轮日常观看视频要重点观察的一个现象**：在真实 Chrome 中重新加载扩展后打开 YouTube 演唱会或带贴片广告的 Radio Mix 播放列表，观察副歌入拍时机、长尾音停留时长、吉他间奏退场与广告结束后切回正片时的字幕同步表现。
+- **本轮版本与发布链接**：`v1.0.5`（`https://github.com/nunupull/subflow/releases/tag/v1.0.5`）
+- **这次解决了哪一个实际观看或处理字幕的问题**：修复扩展更新/重载后已打开的 YouTube（含 Radio Mix `&list=RD...&index=1`）标签页直接显示「未检测到视频」的四处根因：补齐 `scripting` 自动自愈重注、隔离休眠 `#shorts-player` 与悬停 `#inline-preview-player` 选择器、放通 `yt-navigate-finish`/`yt-page-data-updated`/`yt-player-updated` 同 href 重扫与挂载并发补扫，并增加 frame-0 定向探测、URL 推导上下文及 YouTube Watch HTML 字幕轨兜底。
+- **哪项验证已通过，哪项尚未验证**：25 个测试文件共 170 项单元测试（含 3 层视频探测与自愈专项测试）、真实 Chromium Playwright 全量 40 项端到端测试（含 Check 40 Radio Mix 休眠节点隔离与弹窗检测、Check 35 文章页静音背景视频零注入）、单文件体积棘轮、`npm run verify:release` 及全仓分发/治理体检全部通过；超长视频在高频 `429` 限流叠加连续拖动进度条下的极端压力场景留待 `v1.0.6` 专项验证。
+- **下一轮日常观看视频要重点观察的一个现象**：在 `chrome://extensions` 点击刷新更新至 `v1.0.5` 后，不手动刷新已打开的 YouTube Radio Mix / 音乐现场标签页，直接点击扩展图标与站内连续切集，确认悬浮按钮、弹窗状态与原生字幕探测均能即时恢复。
