@@ -33,7 +33,6 @@ import { CacheTab } from '@/components/settings/CacheTab';
 interface NavItem {
   id: OptionsTabId;
   label: string;
-  subtitle: string;
   testId: string;
   icon: typeof Cpu;
 }
@@ -42,28 +41,24 @@ const NAV_ITEMS: readonly NavItem[] = [
   {
     id: 'providers',
     label: 'AI 模型与服务商',
-    subtitle: 'LLM、ASR、伴生服务与隐私',
     testId: 'sf-opt-tab-providers',
     icon: Cpu,
   },
   {
     id: 'style',
     label: '字幕样式与预览',
-    subtitle: '实时 16:9 预览、排版与色彩',
     testId: 'sf-opt-tab-style',
     icon: Palette,
   },
   {
     id: 'pipeline',
     label: '断句、翻译与规则',
-    subtitle: 'AI 断句、自动开启与快捷键',
     testId: 'sf-opt-tab-pipeline',
     icon: SlidersHorizontal,
   },
   {
     id: 'cache',
     label: '缓存与用量统计',
-    subtitle: '实时用量/成本看板、本地缓存与备份',
     testId: 'sf-opt-tab-cache',
     icon: Database,
   },
@@ -278,17 +273,12 @@ export function OptionsApp() {
         {/* Fixed Left Navigation (220px) */}
         <aside className="w-full md:w-[220px] md:shrink-0 md:sticky md:top-[24px] flex flex-col gap-[16px]">
           <div className="flex items-center gap-[10px] px-[6px]">
-            <BrandLogo size={30} />
-            <div className="min-w-0">
-              <div
-                className="text-[14px] font-semibold leading-[18px] truncate"
-                style={{ color: 'var(--sf-text-1)' }}
-              >
-                {APP_NAME}
-              </div>
-              <div className="text-[12px] leading-[15px]" style={{ color: 'var(--sf-text-3)' }}>
-                偏好设置 · BYOK
-              </div>
+            <BrandLogo size={28} />
+            <div
+              className="min-w-0 text-[15px] font-semibold leading-[20px] truncate"
+              style={{ color: 'var(--sf-text-1)' }}
+            >
+              {APP_NAME}
             </div>
           </div>
 
@@ -400,14 +390,9 @@ export function OptionsApp() {
             }}
           >
             <Clapperboard className="w-[15px] h-[15px] shrink-0" style={{ color: 'var(--sf-accent)' }} />
-            <div className="min-w-0">
-              <div className="text-[12px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
-                本地视频工作台
-              </div>
-              <div className="text-[12px] truncate" style={{ color: 'var(--sf-text-3)' }}>
-                拖入音视频全片双语生成
-              </div>
-            </div>
+            <span className="text-[13px] font-medium truncate" style={{ color: 'var(--sf-text-1)' }}>
+              本地视频工作台
+            </span>
           </button>
 
           <div
@@ -417,23 +402,19 @@ export function OptionsApp() {
             v
             {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
               ? chrome.runtime.getManifest().version
-              : '1.0.1'}{' '}
-            · 纯浏览器本地优先
+              : '1.0.5'}
           </div>
         </aside>
 
         {/* Main Content (max 820px) */}
         <main className="w-full max-w-[820px] min-w-0 flex-1 flex flex-col gap-[18px] pb-[48px]">
-          <header className="flex flex-col gap-[3px]">
+          <header className="flex items-center">
             <h1
               className="m-0 text-[20px] font-semibold leading-[28px]"
               style={{ color: 'var(--sf-text-1)' }}
             >
               {activeNav.label}
             </h1>
-            <p className="m-0 text-[13px]" style={{ color: 'var(--sf-text-2)' }}>
-              {activeNav.subtitle}
-            </p>
           </header>
 
           {loadError && (

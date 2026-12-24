@@ -2,6 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/ibm-plex-sans-normal.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-normal.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
 
@@ -36,8 +52,8 @@
   --sf-error: #f87171;
   --sf-error-soft: rgba(248, 113, 113, 0.15);
 
-  --sf-font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
-  --sf-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sf-font-sans: 'IBM Plex Sans', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', sans-serif;
+  --sf-font-mono: 'JetBrains Mono', Consolas, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei UI', monospace;
 
   --sf-shadow-card: 0 2px 10px rgba(0, 0, 0, 0.24);
   --sf-shadow-float: 0 12px 32px rgba(0, 0, 0, 0.48);

@@ -6,6 +6,8 @@ on:
     paths:
       - 'site/**'
       - 'docs/images/**'
+      - 'public/fonts/**'
+      - 'public/icon/**'
       - 'llms.txt'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -31,10 +33,12 @@ jobs:
 
       - name: Assemble static site
         run: |
-          mkdir -p _site/images
+          mkdir -p _site/images _site/fonts
           cp site/index.html _site/index.html
           cp llms.txt _site/llms.txt
           cp public/icon/128.png _site/icon-128.png
+          cp public/icon/icon.svg _site/icon.svg
+          cp public/fonts/*.woff2 _site/fonts/
           cp docs/images/social-preview.png _site/social-preview.png
           cp docs/images/*.png _site/images/
 
