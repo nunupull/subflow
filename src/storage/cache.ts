@@ -6,8 +6,6 @@ import {
   IDB_VERSION,
   PROMPT_VERSION,
   buildTranslationKey,
-  formatTrackLabel,
-  getTrackPriority,
   normalizeLanguageCode,
 } from '@/shared/constants';
 import type {
@@ -15,16 +13,22 @@ import type {
   CacheStats,
   GlossaryEntry,
   GlossaryItem,
-  SegmentMode,
   SubtitleCue,
   SubtitleJobState,
   SubtitleTrack,
-  TrackSummary,
   TranslationEntry,
   TranslationLayer,
   VideoGlossary,
   VideoSummary,
 } from '@/shared/types';
+import {
+  selectBestTrackCandidate,
+  sortTracksByPriority,
+  toTrackSummary,
+  type BestTrackPreference,
+} from './track-selector';
+
+export { sortTracksByPriority, toTrackSummary, type BestTrackPreference };
 
 export interface GlossaryRecord {
   videoKey: string;
@@ -154,31 +158,6 @@ export async function closeCacheDb(): Promise<void> {
   dbPromise = null;
 }
 
-export function toTrackSummary(track: SubtitleTrack): TrackSummary {
-  return {
-    baseKey: track.baseKey,
-    label: formatTrackLabel(track.origin, track.segmentMode),
-    sourceLang: track.sourceLang,
-    origin: track.origin,
-    segmentMode: track.segmentMode,
-    timingPrecision: track.timingPrecision,
-    cueCount: track.cues.length,
-    isComplete: track.isComplete,
-    isNativeBaseline: track.segmentMode === 'native',
-    updatedAt: track.updatedAt,
-  };
-}
-
-export function sortTracksByPriority(tracks: SubtitleTrack[]): SubtitleTrack[] {
-  return tracks.slice().sort((a, b) => {
-    const prioDiff =
-      getTrackPriority(b.origin, b.segmentMode) - getTrackPriority(a.origin, a.segmentMode);
-    if (prioDiff !== 0) return prioDiff;
-    if (a.isComplete !== b.isComplete) return a.isComplete ? -1 : 1;
-    return b.updatedAt - a.updatedAt;
-  });
-}
-
 export async function getBaseTrack(baseKey: string): Promise<SubtitleTrack | undefined> {
   const db = await getCacheDb();
   return db.get('baseTracks', baseKey);
@@ -232,36 +211,13 @@ export async function findBestTranslationForBase(
   return matching[0];
 }
 
-export interface BestTrackPreference {
-  preferredBaseKey?: string;
-  preferredSegmentMode?: SegmentMode;
-  preferredProviderId?: string;
-  preferredModel?: string;
-  excludeNativeBaseline?: boolean;
-  touchAccessTime?: boolean;
-}
-
 export async function getBestTrackForVideo(
   videoKey: string,
   targetLang?: string,
   preference?: BestTrackPreference,
 ): Promise<{ track: SubtitleTrack; translationLayer?: TranslationLayer } | null> {
   const tracks = await getTracksForVideo(videoKey);
-  if (tracks.length === 0) return null;
-
-  let chosen: SubtitleTrack | undefined;
-  if (preference?.preferredBaseKey) {
-    chosen = tracks.find((t) => t.baseKey === preference.preferredBaseKey);
-  }
-  if (!chosen && preference?.preferredSegmentMode) {
-    chosen = tracks.find((t) => t.segmentMode === preference.preferredSegmentMode);
-  }
-  if (!chosen && preference?.excludeNativeBaseline) {
-    chosen = tracks.find((t) => t.segmentMode !== 'native');
-  }
-  if (!chosen) {
-    chosen = tracks[0];
-  }
+  const chosen = selectBestTrackCandidate(tracks, preference);
   if (!chosen) return null;
 
   let translationLayer: TranslationLayer | undefined;
