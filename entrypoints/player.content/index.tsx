@@ -75,6 +75,31 @@ function removeStaleHosts(root: ParentNode): void {
   stale.forEach((el) => el.remove());
 }
 
+interface SubflowPlayerGlobal {
+  isAlive: () => boolean;
+  rescan: () => void;
+  dispose: () => void;
+}
+
+const PLAYER_GLOBAL_KEY = '__subflowPlayerInstance__';
+const SPA_RESCAN_DELAYS_MS = [80, 350, 950, 2200] as const;
+const KNOWN_HOST_RESCAN_DELAYS_MS = [300, 1000, 2200] as const;
+
+function getPlayerGlobal(): SubflowPlayerGlobal | undefined {
+  return (window as unknown as Record<string, unknown>)[PLAYER_GLOBAL_KEY] as
+    | SubflowPlayerGlobal
+    | undefined;
+}
+
+function setPlayerGlobal(instance: SubflowPlayerGlobal | undefined): void {
+  const winRecord = window as unknown as Record<string, unknown>;
+  if (instance) {
+    winRecord[PLAYER_GLOBAL_KEY] = instance;
+  } else {
+    delete winRecord[PLAYER_GLOBAL_KEY];
+  }
+}
+
 export default defineContentScript({
   matches: ['https://*/*', 'http://*/*'],
   allFrames: true,
@@ -83,11 +108,45 @@ export default defineContentScript({
   async main(ctx) {
     if (!isExtensionContextValid()) return;
 
+    const existingInstance = getPlayerGlobal();
+    if (existingInstance) {
+      let alive = false;
+      try {
+        alive = existingInstance.isAlive();
+      } catch {
+        alive = false;
+      }
+      if (alive) {
+        try {
+          existingInstance.rescan();
+        } catch {
+          // 忽略既有实例重扫异常
+        }
+        return;
+      }
+      try {
+        existingInstance.dispose();
+      } catch {
+        // 扩展重载后旧实例清理容错
+      }
+      removeStaleHosts(document);
+    }
+
     let session: MountedSession | null = null;
     let spaUnsub: (() => void) | null = null;
     let spaPlatform: string | null = null;
     let rescanTimer = 0;
+    const stagedTimers = new Set<number>();
     let mounting = false;
+    let pendingRescanAfterMount = false;
+    let fullWatchersAttached = false;
+
+    const clearStagedRescans = () => {
+      for (const timer of stagedTimers) {
+        window.clearTimeout(timer);
+      }
+      stagedTimers.clear();
+    };
 
     const cleanupSession = (notifyStop: boolean) => {
       const current = session;
@@ -108,7 +167,7 @@ export default defineContentScript({
       spaPlatform = nextPlatform;
       if (adapter) {
         spaUnsub = adapter.observeSpaNavigation(window, () => {
-          scheduleRescan(120);
+          scheduleStagedRescans(SPA_RESCAN_DELAYS_MS);
         });
       }
     };
@@ -120,7 +179,11 @@ export default defineContentScript({
       playerContainer: HTMLElement,
       context: VideoContext,
     ) => {
-      if (csCtx.isInvalid || mounting) return;
+      if (csCtx.isInvalid) return;
+      if (mounting) {
+        pendingRescanAfterMount = true;
+        return;
+      }
       mounting = true;
 
       try {
@@ -185,7 +248,7 @@ export default defineContentScript({
             sidebarHost: sidebarUi.shadowHost,
             sidebarPortalEl,
             controlBarPortalEl: nextControlPortal,
-            onUrlChanged: () => scheduleRescan(120),
+            onUrlChanged: () => scheduleStagedRescans(SPA_RESCAN_DELAYS_MS),
           });
 
         const overlayUi = await createShadowRootUi(csCtx, {
@@ -274,6 +337,10 @@ export default defineContentScript({
         session = mounted;
       } finally {
         mounting = false;
+        if (pendingRescanAfterMount) {
+          pendingRescanAfterMount = false;
+          scheduleRescan(60);
+        }
       }
     };
 
@@ -346,6 +413,85 @@ export default defineContentScript({
       rescanTimer = ctx.setTimeout(rescan, delayMs);
     };
 
+    const scheduleStagedRescans = (delays: readonly number[]) => {
+      clearStagedRescans();
+      for (const delay of delays) {
+        const id = ctx.setTimeout(() => {
+          stagedTimers.delete(id);
+          rescan();
+        }, delay);
+        stagedTimers.add(id);
+      }
+    };
+
+    const selfInstance: SubflowPlayerGlobal = {
+      isAlive: () => !ctx.isInvalid && isExtensionContextValid(),
+      rescan: () => {
+        attachFullWatchers();
+        rescan();
+      },
+      dispose: () => {
+        window.clearTimeout(rescanTimer);
+        clearStagedRescans();
+        spaUnsub?.();
+        spaUnsub = null;
+        cleanupSession(false);
+      },
+    };
+    setPlayerGlobal(selfInstance);
+
+    const onRuntimeMessage = (
+      message: unknown,
+      _sender: chrome.runtime.MessageSender,
+      sendResponse: (response?: unknown) => void,
+    ): boolean | void => {
+      if (!message || typeof message !== 'object') return;
+      const rec = message as { type?: unknown };
+      if (rec.type === 'SUBFLOW_CONTENT_PING') {
+        if (!session) {
+          attachFullWatchers();
+          rescan();
+        }
+        sendResponse({
+          alive: true,
+          hasSession: Boolean(session),
+          videoKey: session?.videoKey ?? '',
+        });
+        return false;
+      }
+      if (rec.type === 'PROBE_NATIVE_SUBTITLES' && !session) {
+        attachFullWatchers();
+        rescan();
+        let fallbackContext: VideoContext | undefined;
+        try {
+          const url = new URL(window.location.href);
+          const adapter = resolveAdapter(url, document);
+          fallbackContext = adapter?.getVideoContext(document, url) ?? undefined;
+        } catch {
+          fallbackContext = undefined;
+        }
+        if (fallbackContext?.videoKey) {
+          sendResponse({ context: fallbackContext });
+          return false;
+        }
+        return;
+      }
+    };
+
+    if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
+      chrome.runtime.onMessage.addListener(onRuntimeMessage);
+    }
+
+    ctx.onInvalidated(() => {
+      if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage && isExtensionContextValid()) {
+        chrome.runtime.onMessage.removeListener(onRuntimeMessage);
+      }
+      if (getPlayerGlobal() === selfInstance) {
+        setPlayerGlobal(undefined);
+      }
+      selfInstance.dispose();
+    });
+
     // 首次快速扫描（普通无 <video> 网页几乎零开销）
     let initialUrl: URL | null = null;
     try {
@@ -376,8 +522,25 @@ export default defineContentScript({
     }
 
     function attachFullWatchers() {
+      if (fullWatchersAttached) return;
+      fullWatchersAttached = true;
+
       const domObserver = new MutationObserver(() => {
-        if (!session || !session.video.isConnected || !session.overlayUi.shadowHost.isConnected) {
+        const isNonShortsYouTubeWatch =
+          session?.adapter.platform === 'youtube' &&
+          !window.location.pathname.startsWith('/shorts/');
+        const activeWatchVideo = isNonShortsYouTubeWatch
+          ? document.querySelector<HTMLVideoElement>('#movie_player video.html5-main-video')
+          : null;
+        const watchVideoSwapped = Boolean(
+          activeWatchVideo && session && session.video !== activeWatchVideo,
+        );
+        if (
+          !session ||
+          !session.video.isConnected ||
+          !session.overlayUi.shadowHost.isConnected ||
+          watchVideoSwapped
+        ) {
           scheduleRescan(220);
         }
       });
@@ -408,16 +571,9 @@ export default defineContentScript({
     attachFullWatchers();
     rescan();
 
-    // 已知站点补一次短延迟扫描以覆盖异步渲染的播放器 DOM / mock dataset
+    // 已知站点分阶段补扫以覆盖异步渲染的播放器 DOM / mock dataset
     if (isKnown) {
-      scheduleRescan(300);
+      scheduleStagedRescans(KNOWN_HOST_RESCAN_DELAYS_MS);
     }
-
-    ctx.onInvalidated(() => {
-      window.clearTimeout(rescanTimer);
-      spaUnsub?.();
-      spaUnsub = null;
-      cleanupSession(false);
-    });
   },
 });

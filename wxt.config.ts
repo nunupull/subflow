@@ -27,11 +27,13 @@ export default defineConfig({
       'activeTab',
       'tabCapture',
       'offscreen',
+      'scripting',
       'unlimitedStorage',
     ],
     host_permissions: [
       'https://www.youtube.com/*',
       'https://m.youtube.com/*',
+      'https://music.youtube.com/*',
       'https://www.youtube-nocookie.com/*',
       'https://www.bilibili.com/*',
       'https://api.bilibili.com/*',

@@ -1,5 +1,7 @@
 import { createAsrProvider, createCompanionClient, createLlmProvider, ProviderError } from '@/providers';
 import { SubtitleOrchestrator, type BadgeMode } from '@/runtime/orchestrator';
+import { probeTabVideoContext, reinjectOpenVideoTabs } from '@/runtime/tab-reinject';
+import { deriveVideoContextFromTabUrl, isSameTabVideoContext } from '@/runtime/tab-url-context';
 import {
   OFFSCREEN_DOCUMENT_PATH,
   OFFSCREEN_PORT_NAME,
@@ -39,6 +41,7 @@ export default defineBackground(() => {
   let offscreenReadyResolvers: Array<() => void> = [];
   const pendingOffscreenMessages: BackgroundToOffscreenMessage[] = [];
   const keepalivePortsByTab = new Map<number, Set<chrome.runtime.Port>>();
+  const probedNoSubTabKeys = new Set<string>();
 
   function registerKeepalivePort(tabId: number, port: chrome.runtime.Port): void {
     let set = keepalivePortsByTab.get(tabId);
@@ -234,21 +237,36 @@ export default defineBackground(() => {
     tabId: number,
     videoKey?: string,
   ): Promise<VideoContext | undefined> {
+    return probeTabVideoContext(tabId, videoKey);
+  }
+
+  async function syncTabVideoContextFromUrl(tabId: number): Promise<void> {
+    let tab: chrome.tabs.Tab | undefined;
     try {
-      const response = await Promise.race([
-        chrome.tabs.sendMessage(tabId, {
-          type: 'PROBE_NATIVE_SUBTITLES',
-          ...(videoKey ? { videoKey } : {}),
-        }) as Promise<{ context?: VideoContext } | undefined>,
-        new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 1300)),
-      ]);
-      if (response && typeof response === 'object' && response.context?.videoKey) {
-        return response.context;
-      }
-      return undefined;
+      tab = await chrome.tabs.get(tabId);
     } catch {
-      return undefined;
+      return;
     }
+    const urlCtx = deriveVideoContextFromTabUrl(tab?.url, tab?.title);
+    if (!urlCtx) return;
+
+    const snap = orchestrator.getTabStateSnapshot(tabId);
+    const sameVideo = isSameTabVideoContext(snap.videoKey, urlCtx);
+    const probeGuardKey = `${tabId}:${urlCtx.videoKey}`;
+    if (sameVideo) {
+      if (snap.hasNativeSubtitles || urlCtx.platform !== 'youtube' || probedNoSubTabKeys.has(probeGuardKey)) {
+        return;
+      }
+      probedNoSubTabKeys.add(probeGuardKey);
+      if (probedNoSubTabKeys.size > 120) {
+        probedNoSubTabKeys.clear();
+      }
+    } else {
+      probedNoSubTabKeys.delete(probeGuardKey);
+    }
+
+    const probed = await probeTabNativeSubtitles(tabId, urlCtx.videoKey);
+    await orchestrator.handleVideoDetected(tabId, probed ?? urlCtx, 0);
   }
 
   const orchestrator = new SubtitleOrchestrator({
@@ -271,6 +289,9 @@ export default defineBackground(() => {
   });
 
   void orchestrator.hydrateSessionState();
+  setTimeout(() => {
+    void reinjectOpenVideoTabs();
+  }, 500);
 
   // Port connections:
   // 1) 'subflow-keepalive-port' from Player Content Script / UI (resets MV3 30s SW idle timer & reconciles state)
@@ -400,6 +421,7 @@ export default defineBackground(() => {
 
   chrome.runtime.onInstalled.addListener(() => {
     void getSettings();
+    void reinjectOpenVideoTabs();
   });
 
   async function resolveTargetTabId(
@@ -439,6 +461,9 @@ export default defineBackground(() => {
         case 'REQUEST_AI_SUBTITLE': {
           const tabId = await resolveTargetTabId(msg.tabId, sender);
           if (tabId === undefined) return errResponse('NO_VIDEO', 'Missing tabId.');
+          if (!msg.context?.videoKey) {
+            await syncTabVideoContextFromUrl(tabId);
+          }
           return okResponse(await orchestrator.handleRequestAiSubtitle(tabId, msg));
         }
         case 'STOP_AI_SUBTITLE': {
@@ -455,6 +480,9 @@ export default defineBackground(() => {
           const tabId = await resolveTargetTabId(msg.tabId, sender);
           if (tabId === undefined) return errResponse('NO_VIDEO', 'Missing tabId.');
           const isFromSelfTab = typeof sender.tab?.id === 'number' && sender.tab.id === tabId;
+          if (!isFromSelfTab) {
+            await syncTabVideoContextFromUrl(tabId);
+          }
           return okResponse(
             await orchestrator.handleGetTabState(tabId, { skipProbe: isFromSelfTab }),
           );

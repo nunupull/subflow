@@ -65,6 +65,71 @@ function readYouTubeTitle(doc: Document): string {
   return doc.title.replace(/\s*-\s*YouTube\s*$/i, '').trim() || 'YouTube Video';
 }
 
+const SHORTS_VIDEO_SELECTORS = [
+  'ytd-reel-video-renderer[is-active] #shorts-player video.html5-main-video',
+  'ytd-reel-video-renderer[is-active] video.html5-main-video',
+  'ytd-reel-video-renderer[is-active] video',
+  '#shorts-player video.html5-main-video',
+  '#shorts-player video',
+] as const;
+
+const WATCH_VIDEO_SELECTORS = [
+  '#movie_player video.html5-main-video',
+  '#movie_player video',
+  'ytd-watch-flexy ytd-player video.html5-main-video',
+  'ytd-player video.html5-main-video',
+] as const;
+
+const GENERIC_YT_PLAYER_SELECTORS = ['.html5-video-player video'] as const;
+
+const YT_LIFECYCLE_EVENTS = [
+  'yt-navigate-finish',
+  'yt-page-data-updated',
+  'yt-player-updated',
+] as const;
+
+function isInlinePreviewVideo(video: HTMLVideoElement): boolean {
+  if (typeof video.closest !== 'function') return false;
+  return Boolean(
+    video.closest('#inline-preview-player, ytd-video-preview, ytd-inline-player-controls'),
+  );
+}
+
+function isShortsDomVideo(video: HTMLVideoElement): boolean {
+  if (typeof video.closest !== 'function') return false;
+  return Boolean(video.closest('#shorts-player, ytd-shorts, ytd-reel-video-renderer'));
+}
+
+function isVideoVisible(video: HTMLVideoElement): boolean {
+  if (typeof video.getBoundingClientRect !== 'function') return false;
+  const rect = video.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
+function pickPreferredVideo(
+  doc: Document,
+  selectors: readonly string[],
+  excludeShorts: boolean,
+): HTMLVideoElement | null {
+  let fallback: HTMLVideoElement | null = null;
+  for (const sel of selectors) {
+    const matches =
+      typeof doc.querySelectorAll === 'function'
+        ? Array.from(doc.querySelectorAll<HTMLVideoElement>(sel))
+        : (() => {
+            const single = doc.querySelector<HTMLVideoElement>(sel);
+            return single ? [single] : [];
+          })();
+    for (const candidate of matches) {
+      if (isInlinePreviewVideo(candidate)) continue;
+      if (excludeShorts && isShortsDomVideo(candidate)) continue;
+      if (isVideoVisible(candidate)) return candidate;
+      if (!fallback) fallback = candidate;
+    }
+  }
+  return fallback;
+}
+
 export class YouTubeAdapter implements PlayerAdapter {
   readonly platform = 'youtube' as const;
 
@@ -106,37 +171,61 @@ export class YouTubeAdapter implements PlayerAdapter {
   }
 
   findVideoElement(doc: Document): HTMLVideoElement | null {
-    // 1. Active Shorts reel player first when Shorts DOM is present
-    const shortsVideo = doc.querySelector<HTMLVideoElement>(
-      'ytd-reel-video-renderer[is-active] #shorts-player video.html5-main-video, ' +
-        'ytd-reel-video-renderer[is-active] video.html5-main-video, ' +
-        'ytd-reel-video-renderer[is-active] video, ' +
-        '#shorts-player video.html5-main-video, ' +
-        '#shorts-player video',
-    );
-    if (shortsVideo) return shortsVideo;
+    const pathname = doc.location?.pathname ?? '';
+    const isShortsUrl = pathname.startsWith('/shorts/');
+    const isWatchUrl = pathname === '/watch' || pathname.startsWith('/watch/');
 
-    // 2. Watch / Live / Embed (including youtube-nocookie.com/embed/*)
-    const playerVideo = doc.querySelector<HTMLVideoElement>(
-      '#movie_player video.html5-main-video, #movie_player video, ytd-player video.html5-main-video, .html5-video-player video',
-    );
-    if (playerVideo) return playerVideo;
+    if (isShortsUrl) {
+      const shortsVideo = pickPreferredVideo(doc, SHORTS_VIDEO_SELECTORS, false);
+      if (shortsVideo) return shortsVideo;
+    }
 
-    return pickLargestVideo(doc, 180, 140);
+    const watchVideo = pickPreferredVideo(doc, WATCH_VIDEO_SELECTORS, isWatchUrl);
+    if (watchVideo) return watchVideo;
+
+    const genericPlayerVideo = pickPreferredVideo(doc, GENERIC_YT_PLAYER_SELECTORS, isWatchUrl);
+    if (genericPlayerVideo) return genericPlayerVideo;
+
+    if (!isWatchUrl) {
+      const shortsFallback = pickPreferredVideo(doc, SHORTS_VIDEO_SELECTORS, false);
+      if (shortsFallback) return shortsFallback;
+    }
+
+    const largest = pickLargestVideo(doc, 180, 140);
+    if (largest && !isInlinePreviewVideo(largest) && (!isWatchUrl || !isShortsDomVideo(largest))) {
+      return largest;
+    }
+    return null;
   }
 
   findPlayerContainer(doc: Document, video: HTMLVideoElement): HTMLElement | null {
-    const shortsContainer =
-      video.closest<HTMLElement>('#shorts-player') ??
-      video.closest<HTMLElement>('ytd-reel-video-renderer[is-active] .html5-video-player') ??
-      video.closest<HTMLElement>('ytd-reel-player-overlay-renderer');
-    if (shortsContainer) return shortsContainer;
+    const pathname = doc.location?.pathname ?? '';
+    const isShortsUrl = pathname.startsWith('/shorts/');
 
-    const player =
-      video.closest<HTMLElement>('#movie_player') ??
-      video.closest<HTMLElement>('.html5-video-player') ??
-      doc.querySelector<HTMLElement>('#movie_player, #shorts-player, .html5-video-player');
-    return player ?? video.parentElement;
+    if (isShortsUrl || !doc.querySelector('#movie_player')) {
+      const shortsContainer =
+        video.closest<HTMLElement>('#shorts-player') ??
+        video.closest<HTMLElement>('ytd-reel-video-renderer[is-active] .html5-video-player') ??
+        video.closest<HTMLElement>('ytd-reel-player-overlay-renderer');
+      if (shortsContainer) return shortsContainer;
+    }
+
+    const directMovie = video.closest<HTMLElement>('#movie_player');
+    if (directMovie) return directMovie;
+
+    const closestPlayer = video.closest<HTMLElement>('.html5-video-player');
+    if (closestPlayer && closestPlayer.id !== 'inline-preview-player') {
+      return closestPlayer;
+    }
+
+    const fallbackPlayer =
+      doc.querySelector<HTMLElement>('#movie_player') ??
+      (isShortsUrl ? doc.querySelector<HTMLElement>('#shorts-player') : null) ??
+      Array.from(doc.querySelectorAll<HTMLElement>('.html5-video-player')).find(
+        (el) => el.id !== 'inline-preview-player',
+      ) ??
+      null;
+    return fallbackPlayer ?? video.parentElement;
   }
 
   findControlBarSlot(doc: Document, container: HTMLElement): HTMLElement | null {
@@ -211,31 +300,44 @@ export class YouTubeAdapter implements PlayerAdapter {
 
   observeSpaNavigation(win: Window, cb: (href: string, prevHref: string) => void): () => void {
     let lastHref = win.location.href;
-    const notify = (next: string, prev: string) => {
+    const seenEvents = new WeakSet<Event>();
+
+    const notifyOnChange = (next: string, prev: string) => {
       if (next === lastHref) return;
       const actualPrev = prev || lastHref;
       lastHref = next;
       cb(next, actualPrev);
     };
 
-    const cleanupGeneric = observeGenericUrlChanges(win, notify, [
-      'yt-navigate-start',
-      'yt-navigate-finish',
-      'yt-page-data-updated',
-    ]);
+    const cleanupGeneric = observeGenericUrlChanges(win, notifyOnChange, ['yt-navigate-start']);
 
-    const onDocEvent = () => {
-      notify(win.location.href, lastHref);
+    const onNavigateStart = () => {
+      notifyOnChange(win.location.href, lastHref);
     };
-    win.document.addEventListener('yt-navigate-start', onDocEvent);
-    win.document.addEventListener('yt-navigate-finish', onDocEvent);
-    win.document.addEventListener('yt-page-data-updated', onDocEvent);
+
+    // YouTube SPA 的 pushState 往往早于 #movie_player DOM 水合 400~1500ms；
+    // yt-navigate-finish / yt-page-data-updated / yt-player-updated 即使 href 未再变也必须触发重扫。
+    const onLifecycleReady = (event: Event) => {
+      if (seenEvents.has(event)) return;
+      seenEvents.add(event);
+      const prev = lastHref;
+      lastHref = win.location.href;
+      cb(lastHref, prev);
+    };
+
+    win.document.addEventListener('yt-navigate-start', onNavigateStart);
+    for (const evt of YT_LIFECYCLE_EVENTS) {
+      win.addEventListener(evt, onLifecycleReady);
+      win.document.addEventListener(evt, onLifecycleReady);
+    }
 
     return () => {
       cleanupGeneric();
-      win.document.removeEventListener('yt-navigate-start', onDocEvent);
-      win.document.removeEventListener('yt-navigate-finish', onDocEvent);
-      win.document.removeEventListener('yt-page-data-updated', onDocEvent);
+      win.document.removeEventListener('yt-navigate-start', onNavigateStart);
+      for (const evt of YT_LIFECYCLE_EVENTS) {
+        win.removeEventListener(evt, onLifecycleReady);
+        win.document.removeEventListener(evt, onLifecycleReady);
+      }
     };
   }
 }

@@ -5352,6 +5352,155 @@ async function runBrowserE2E() {
     );
 
     // --------------------------------------------------------
+    // Scenario 40: YouTube Radio Mix (?v=...&list=RD...&index=1) with dormant Shorts + inline preview DOM -> Popup detects video
+    // --------------------------------------------------------
+    await runCheck(
+      '40. YouTube Radio Mix (&list=RD...&index=1) ignores dormant Shorts/inline-preview & Popup never shows 未检测到视频',
+      async () => {
+        const mixPage = await context.newPage();
+        const mixErrors = attachErrorCollector(mixPage);
+        const popupPage = await context.newPage();
+        const popErrors = attachErrorCollector(popupPage);
+        try {
+          const mixUrl = `${mock.origin}/youtube?v=demo123&list=RDdemo123&index=1`;
+          await mixPage.goto(mixUrl, { waitUntil: 'domcontentloaded' });
+          await mixPage.waitForSelector('#movie_player', { timeout: 10000 });
+
+          // Inject dormant #shorts-player & #inline-preview-player BEFORE #movie_player and dispatch YouTube SPA lifecycle events
+          await mixPage.evaluate(() => {
+            const mp = document.getElementById('movie_player');
+            const parent = mp?.parentElement || document.body;
+
+            const shortsWrap = document.createElement('ytd-shorts');
+            shortsWrap.style.display = 'none';
+            const reel = document.createElement('ytd-reel-video-renderer');
+            reel.setAttribute('is-active', '');
+            const sp = document.createElement('div');
+            sp.id = 'shorts-player';
+            sp.className = 'html5-video-player';
+            const sv = document.createElement('video');
+            sv.className = 'html5-main-video';
+            sp.appendChild(sv);
+            reel.appendChild(sp);
+            shortsWrap.appendChild(reel);
+
+            const previewWrap = document.createElement('ytd-video-preview');
+            const pp = document.createElement('div');
+            pp.id = 'inline-preview-player';
+            pp.className = 'html5-video-player';
+            const pv = document.createElement('video');
+            pv.className = 'html5-main-video';
+            pv.style.width = '320px';
+            pv.style.height = '180px';
+            pp.appendChild(pv);
+            previewWrap.appendChild(pp);
+
+            parent.insertBefore(previewWrap, mp);
+            parent.insertBefore(shortsWrap, previewWrap);
+
+            document.dispatchEvent(new Event('yt-navigate-finish'));
+            document.dispatchEvent(new Event('yt-page-data-updated'));
+          });
+
+          const domCheck = await waitForCondition(
+            async () =>
+              mixPage.evaluate(() => {
+                const mp = document.getElementById('movie_player');
+                const sp = document.getElementById('shorts-player');
+                const pp = document.getElementById('inline-preview-player');
+                const overlays = document.querySelectorAll('[data-subflow-host="overlay"]');
+                const sidebars = document.querySelectorAll('[data-subflow-host="sidebar"]');
+                const inMovie = Boolean(mp?.querySelector('[data-subflow-host="overlay"]'));
+                const inShorts = Boolean(sp?.querySelector('[data-subflow-host="overlay"]'));
+                const inPreview = Boolean(pp?.querySelector('[data-subflow-host="overlay"]'));
+                if (!inMovie) return null;
+                return {
+                  overlayCount: overlays.length,
+                  sidebarCount: sidebars.length,
+                  inMovie,
+                  inShorts,
+                  inPreview,
+                };
+              }),
+            { timeoutMs: 8000, intervalMs: 150, label: 'overlay anchored inside #movie_player' },
+          );
+          assert(domCheck.inMovie, 'Expected overlay inside #movie_player');
+          assert(!domCheck.inShorts, 'Overlay leaked into dormant #shorts-player');
+          assert(!domCheck.inPreview, 'Overlay leaked into #inline-preview-player');
+          assert(
+            domCheck.overlayCount === 1 && domCheck.sidebarCount === 1,
+            `Expected single ShadowRoot hosts, got overlay=${domCheck.overlayCount}, sidebar=${domCheck.sidebarCount}`,
+          );
+
+          // Resolve real Chrome tab for mixPage and verify Popup status card detects the video (never 未检测到视频)
+          const mixTab = await extHelperPage.evaluate(async (targetUrl) => {
+            const tabs = await chrome.tabs.query({});
+            return tabs.find((t) => t.url === targetUrl) ?? null;
+          }, mixUrl);
+          assert(mixTab && typeof mixTab.id === 'number', `Failed to locate Chrome tab for ${mixUrl}`);
+
+          const bgState = await sendBgMessage(extHelperPage, {
+            type: 'GET_TAB_STATE',
+            tabId: mixTab.id,
+          });
+          assert(bgState?.ok, `GET_TAB_STATE failed for mixTab: ${JSON.stringify(bgState)}`);
+          assert(
+            bgState.data?.videoContext?.videoKey === 'youtube:demo123:main',
+            `Expected youtube:demo123:main, got ${bgState.data?.videoContext?.videoKey}`,
+          );
+
+          await popupPage.addInitScript((tabObj) => {
+            const origQuery = chrome.tabs.query.bind(chrome.tabs);
+            chrome.tabs.query = ((queryInfo, cb) => {
+              if (queryInfo && queryInfo.active && queryInfo.currentWindow) {
+                if (typeof cb === 'function') {
+                  cb([tabObj]);
+                  return;
+                }
+                return Promise.resolve([tabObj]);
+              }
+              return origQuery(queryInfo, cb);
+            });
+          }, mixTab);
+
+          await popupPage.goto(`chrome-extension://${extensionId}/popup.html`, {
+            waitUntil: 'domcontentloaded',
+          });
+          const statusCard = popupPage.locator('[data-testid="sf-popup-status-card"]').first();
+          await statusCard.waitFor({ state: 'visible', timeout: 6000 });
+          const cardText = await waitForCondition(
+            async () => {
+              const t = (await statusCard.innerText()).trim();
+              if (!t || /正在探测/.test(t)) return null;
+              return t;
+            },
+            { timeoutMs: 6000, intervalMs: 120, label: 'Popup status card populated' },
+          );
+          assert(
+            !cardText.includes('未检测到视频'),
+            `Popup erroneously showed 未检测到视频 on Radio Mix tab: "${cardText}"`,
+          );
+          assert(
+            /YouTube|原生字幕|自动字幕|已就绪|已缓存/i.test(cardText),
+            `Popup status card missing expected video detection details: "${cardText}"`,
+          );
+          assert(
+            mixErrors.pageErrors.length === 0,
+            `Uncaught pageerror on mixPage in Check 40: ${mixErrors.pageErrors.join(' | ')}`,
+          );
+          assert(
+            popErrors.pageErrors.length === 0,
+            `Uncaught pageerror on popupPage in Check 40: ${popErrors.pageErrors.join(' | ')}`,
+          );
+          return `hosts=1/1, moviePlayer=true, popupCard="${cardText.replace(/\s+/g, ' ').slice(0, 64)}"`;
+        } finally {
+          await popupPage.close().catch(() => {});
+          await mixPage.close().catch(() => {});
+        }
+      },
+    );
+
+    // --------------------------------------------------------
     // Scenario 9: Error state (sk-bad -> 401 -> Chinese error toast + fix button)
     // --------------------------------------------------------
     await runCheck('9. Error state: sk-bad 401 shows clear Chinese error & fix action', async () => {
