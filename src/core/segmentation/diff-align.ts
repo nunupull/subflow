@@ -38,6 +38,8 @@ export interface AlignOptions {
   softMatchThreshold?: number;
   /** 是否已开启去口癖（开启后被剔除的口癖原子不计入相似度惩罚分母） */
   cleanDisfluencies?: boolean;
+  /** 是否开启同音/歌词纠错（开启后放宽 Myers 最大编辑距离上限，避免高噪演唱/术语纠错被误判超限） */
+  homophoneCorrection?: boolean;
 }
 
 export interface AlignedLineSpan {
@@ -149,14 +151,15 @@ function findUniqueTrigramAnchors(
 function fastExactMatches(
   a: ReadonlyArray<string>,
   b: ReadonlyArray<string>,
+  maxEditDistance?: number,
 ): { matches: Array<[number, number]>; exceeded: boolean } {
   if (a.length + b.length <= 900) {
-    return myersMatchIndices(a, b);
+    return myersMatchIndices(a, b, maxEditDistance);
   }
 
   const anchors = findUniqueTrigramAnchors(a, b);
   if (anchors.length < 3) {
-    return myersMatchIndices(a, b);
+    return myersMatchIndices(a, b, maxEditDistance);
   }
 
   const matches: Array<[number, number]> = [];
@@ -395,7 +398,10 @@ export function alignSegmentedTextToWords(
 
   const srcNorms = srcAtoms.map((a) => a.norm);
   const dstNorms = dstAtoms.map((a) => a.norm);
-  const { matches: exactMatches, exceeded } = fastExactMatches(srcNorms, dstNorms);
+  const customEditLimit = options.homophoneCorrection
+    ? Math.max(160, Math.ceil((srcNorms.length + dstNorms.length) * 0.78))
+    : undefined;
+  const { matches: exactMatches, exceeded } = fastExactMatches(srcNorms, dstNorms, customEditLimit);
 
   const weightedMatches: WeightedMatch[] = exceeded
     ? []

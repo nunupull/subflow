@@ -39,6 +39,7 @@ export interface SubtitleOverlayProps {
   loopCue: SubtitleCue | null;
   activeLookupWord?: string | null;
   isControlBarVisible: boolean;
+  isAdPlaying?: () => boolean;
   containerWidth: number;
   containerHeight: number;
   onCommitPosition: (positionXPercent: number, positionYPercent: number) => void;
@@ -70,6 +71,7 @@ export function SubtitleOverlay(props: SubtitleOverlayProps): React.ReactElement
     loopCue,
     activeLookupWord,
     isControlBarVisible,
+    isAdPlaying,
     containerWidth,
     containerHeight,
     onCommitPosition,
@@ -96,6 +98,8 @@ export function SubtitleOverlay(props: SubtitleOverlayProps): React.ReactElement
   offsetRef.current = display.offsetMs;
   const karaokeRef = useRef(display.karaokeHighlight);
   karaokeRef.current = display.karaokeHighlight;
+  const isAdPlayingRef = useRef(isAdPlaying);
+  isAdPlayingRef.current = isAdPlaying;
   const phaseRef = useRef(jobState.uiPhase);
   phaseRef.current = jobState.uiPhase;
   const modeRef = useRef(jobState.mode);
@@ -151,6 +155,13 @@ export function SubtitleOverlay(props: SubtitleOverlayProps): React.ReactElement
 
     let rafId = 0;
     const sync = () => {
+      if (isAdPlayingRef.current?.()) {
+        if (lastKeyRef.current !== '__ad__') {
+          lastKeyRef.current = '__ad__';
+          setSnapshot({ cue: null, seekingUncovered: false, adjustedTimeMs: 0 });
+        }
+        return;
+      }
       const currentMs = Math.max(0, (video.currentTime || 0) * 1000);
       const offset = offsetRef.current || 0;
       const adjustedMs = currentMs - offset;

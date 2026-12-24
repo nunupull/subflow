@@ -340,7 +340,8 @@ export function segmentWordsByRules(
     ? Math.max(28, Math.ceil(maxChars * 1.8))
     : Math.max(32, Math.ceil(maxChars / 2.4));
   const spaceWidth = cjkMode ? 0 : 1;
-  const hardBreakGapMs = Math.max(1800, pauseSplitMs * 2);
+  const hardBreakGapMs = Math.max(1150, Math.round(pauseSplitMs * 1.45));
+  const isolatedShortPauseMs = Math.min(pauseSplitMs, 450);
 
   for (let i = 0; i < n; i++) {
     if (!Number.isFinite(dp[i])) continue;
@@ -372,13 +373,15 @@ export function segmentWordsByRules(
         }
       }
 
+      const nextGapMs = !isLast ? tokens[j].startMs - tok.endMs : Number.POSITIVE_INFINITY;
       let lineCost = 16; // 基础每行成本，优先保持完整意群、避免无停顿过度切碎
       const ratioDiff = (width - idealChars) / Math.max(1, idealChars);
-      lineCost += ratioDiff * ratioDiff * (isLast && width <= maxChars ? 8 : 32);
+      const hasClearTailPause = isLast || nextGapMs >= Math.min(pauseSplitMs, 680);
+      lineCost += ratioDiff * ratioDiff * (hasClearTailPause && width <= maxChars ? 8 : 32);
 
       if (width > maxChars) {
         lineCost += 220 + (width - maxChars) * 28;
-      } else if (!isLast && width < maxChars * 0.25) {
+      } else if (!isLast && width < maxChars * 0.25 && nextGapMs < isolatedShortPauseMs) {
         lineCost += 30;
       }
 

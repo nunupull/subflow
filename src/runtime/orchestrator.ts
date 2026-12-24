@@ -1556,6 +1556,7 @@ export class SubtitleOrchestrator {
       const llmProfile = getActiveLlmProfile(settings);
       const hit = await getBestTrackForVideo(context.videoKey, settings.translation.targetLang, {
         excludeNativeBaseline: true,
+        hasNativeSubtitles: session.videoContext.hasNativeSubtitles,
         preferredProviderId: llmProfile?.id,
         preferredModel: llmProfile?.model,
       });
@@ -1750,6 +1751,7 @@ export class SubtitleOrchestrator {
     if (!msg.regenerate && settings.cache.enabled && forceMode !== 'stream') {
       const hit = await getBestTrackForVideo(videoKey, settings.translation.targetLang, {
         excludeNativeBaseline: true,
+        hasNativeSubtitles: Boolean(session.videoContext?.hasNativeSubtitles),
         preferredProviderId: llmProfile?.id,
         preferredModel: llmProfile?.model,
       });

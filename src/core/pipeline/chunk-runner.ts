@@ -378,12 +378,18 @@ async function tryFastLlmSegmentChunk(params: {
       idPrefix: `c${slot.chunkIndex}l`,
       enableSoftMatch: true,
       cleanDisfluencies: params.cleanDisfluencies,
+      homophoneCorrection: params.homophoneCorrection,
     });
 
-    const effectiveThreshold =
+    let effectiveThreshold =
       alignment.totalSourceAtoms < 20
         ? Math.max(0.55, params.minSimilarity - 0.18)
         : params.minSimilarity;
+    if (params.homophoneCorrection) {
+      effectiveThreshold = Math.min(effectiveThreshold, Math.max(0.56, params.minSimilarity - 0.2));
+    } else if (params.cleanDisfluencies) {
+      effectiveThreshold = Math.min(effectiveThreshold, Math.max(0.68, params.minSimilarity - 0.08));
+    }
 
     // 仅当整个分片 >= 55 个词/字却只输出 1 行完全未断句时才判为未断句；绝不因单句自然偏长丢弃整个分片
     const isUnsegmentedBlob =

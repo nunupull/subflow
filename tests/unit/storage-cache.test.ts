@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildBaseKey, buildTranslationKey, buildVideoKey, IDB_NAME } from '@/shared/constants';
+import { buildBaseKey, buildTranslationKey, buildVideoKey, IDB_NAME, SEGMENT_VERSION } from '@/shared/constants';
 import type { SegmentedCue, SubtitleTrack, TranslationEntry } from '@/shared/types';
 import {
   clearAllCache,
@@ -61,7 +61,7 @@ function makeTrack(overrides: Partial<SubtitleTrack> & { videoId: string }): Sub
     origin,
     timingPrecision: rest.timingPrecision ?? 'word',
     segmentMode,
-    segmentVersion: 1,
+    segmentVersion: rest.segmentVersion ?? SEGMENT_VERSION,
     coveredRanges: rest.coveredRanges ?? [[0, 6000]],
     isComplete: rest.isComplete ?? true,
     cues: rest.cues ?? [makeCue(0, 0, 3000, 'Hello world.'), makeCue(1, 3100, 6000, 'Second line.')],

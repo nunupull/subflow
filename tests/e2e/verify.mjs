@@ -2974,7 +2974,7 @@ async function runBrowserE2E() {
           `Sentence 2 Chinese translation misaligned, leaked Sentence 1, or retained trailing period! Expected "${SCREEN_ZH_2}", got "${ov2.translated}"`,
         );
 
-        // 4. Verify persisted IndexedDB track cues & cache key versioning (SEGMENT_VERSION=2)
+        // 4. Verify persisted IndexedDB track cues & cache key versioning (SEGMENT_VERSION=3)
         const cacheList = await sendBgMessage(extHelperPage, { type: 'LIST_CACHE' });
         assert(cacheList?.ok && Array.isArray(cacheList.data), 'LIST_CACHE failed in Check 31');
         const claudeTrack = cacheList.data.find(
@@ -2982,8 +2982,8 @@ async function runBrowserE2E() {
         );
         assert(claudeTrack, 'youtube:claudecode:main LLM track missing in LIST_CACHE');
         assert(
-          /^v[23]\|.+\|2$/.test(claudeTrack.baseKey),
-          `Expected cache baseKey v2/v3|...|2 (SEGMENT_VERSION=2), got "${claudeTrack.baseKey}"`,
+          /^v[23]\|.+\|[23]$/.test(claudeTrack.baseKey),
+          `Expected cache baseKey v2/v3|...|2 or 3 (SEGMENT_VERSION=3), got "${claudeTrack.baseKey}"`,
         );
 
         const trackCuesResp = await sendBgMessage(extHelperPage, {
@@ -5280,6 +5280,73 @@ async function runBrowserE2E() {
             type: 'UPDATE_SETTINGS',
             patch: { asr: { profiles: origAsrProfiles } },
           });
+        }
+      },
+    );
+
+    // --------------------------------------------------------
+    // Scenario 39: YouTube Radio Mix pre-roll ad (.ad-showing) suppresses main-video overlay & restores cleanly
+    // --------------------------------------------------------
+    await runCheck(
+      '39. YouTube .ad-showing pre-roll ad hides main-video subtitle overlay & restores sync',
+      async () => {
+        const adPage = await context.newPage();
+        const adErrors = attachErrorCollector(adPage);
+        try {
+          await adPage.goto(`${mock.origin}/youtube?v=demo123&list=RDdemo123&start_radio=1`, {
+            waitUntil: 'domcontentloaded',
+          });
+          await adPage.waitForSelector('#movie_player', { timeout: 10000 });
+          await adPage.waitForTimeout(700);
+
+          const beforeAd = await waitForCondition(
+            async () => {
+              await seekVideo(adPage, '#yt-video', 2.0);
+              const info = await getSubtitleOverlayText(adPage);
+              return /[\u4e00-\u9fff]{3,}/.test(info.translated || info.full) ? info : null;
+            },
+            { timeoutMs: 10000, intervalMs: 150, label: 'cached bilingual subtitle before ad' },
+          );
+          assert(beforeAd.full.length > 0, 'Expected cached bilingual subtitle before ad starts');
+
+          // Simulate YouTube pre-roll/mid-roll ad taking over #movie_player
+          await adPage.evaluate(() => {
+            const mp = document.getElementById('movie_player');
+            mp?.classList.add('ad-showing');
+          });
+          await waitForCondition(
+            async () => {
+              await seekVideo(adPage, '#yt-video', 2.0);
+              const info = await getSubtitleOverlayText(adPage);
+              return info.full.trim() === '' ? info : null;
+            },
+            { timeoutMs: 5000, intervalMs: 120, label: 'subtitle hidden during .ad-showing' },
+          );
+
+          // Clear ad-showing and verify main-video subtitle sync restores immediately
+          await adPage.evaluate(() => {
+            const mp = document.getElementById('movie_player');
+            mp?.classList.remove('ad-showing');
+          });
+          const afterAd = await waitForCondition(
+            async () => {
+              await seekVideo(adPage, '#yt-video', 2.0);
+              const info = await getSubtitleOverlayText(adPage);
+              return /[\u4e00-\u9fff]{3,}/.test(info.translated || info.full) ? info : null;
+            },
+            { timeoutMs: 5000, intervalMs: 120, label: 'subtitle restored after .ad-showing ends' },
+          );
+          assert(
+            afterAd.translated.length >= 3,
+            `Expected restored translation after ad ends, got: ${JSON.stringify(afterAd)}`,
+          );
+          assert(
+            adErrors.pageErrors.length === 0,
+            `Uncaught pageerror in Check 39: ${adErrors.pageErrors.join(' | ')}`,
+          );
+          return `before="${beforeAd.translated.slice(0, 12)}", duringAd=hidden, after="${afterAd.translated.slice(0, 12)}"`;
+        } finally {
+          await adPage.close().catch(() => {});
         }
       },
     );

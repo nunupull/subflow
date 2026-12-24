@@ -71,6 +71,7 @@ export interface PlayerBridgeOptions {
   video: HTMLVideoElement;
   initialContext: VideoContext;
   isBareVideoFullscreen: boolean;
+  isAdPlaying?: () => boolean;
   onUrlChanged?: (href: string) => void;
   onCommand?: (command: PlayerBridgeCommand) => void;
   onRequestDisplayMediaFallback?: (reason: string) => void;
@@ -137,6 +138,7 @@ export function usePlayerBridge(options: PlayerBridgeOptions): PlayerBridgeState
   const callbacksRef = useRef(options);
   callbacksRef.current = options;
   const epochRef = useRef(1);
+  const wasAdPlayingRef = useRef(false);
   const reportedCacheToastRef = useRef<string>('');
   const sentCaptionsRef = useRef<Set<string>>(new Set());
   const handshakeSentRef = useRef(false);
@@ -232,11 +234,32 @@ export function usePlayerBridge(options: PlayerBridgeOptions): PlayerBridgeState
 
   const syncTimelineNow = useCallback(
     (incrementEpoch = false) => {
-      if (incrementEpoch) {
-        epochRef.current += 1;
-      }
       const key = contextRef.current.videoKey;
       if (!key) return;
+      const adNow = Boolean(callbacksRef.current.isAdPlaying?.());
+      if (adNow) {
+        if (!wasAdPlayingRef.current && jobStateRef.current.mode === 'stream') {
+          wasAdPlayingRef.current = true;
+          void sendBgMessage({
+            type: 'TIMELINE_SYNC',
+            videoKey: key,
+            event: {
+              epochId: epochRef.current,
+              videoTimeMs: Math.max(0, Math.round((video.currentTime || 0) * 1000)),
+              playbackRate: video.playbackRate || 1,
+              paused: true,
+            },
+          });
+        } else {
+          wasAdPlayingRef.current = true;
+        }
+        return;
+      }
+      const adJustEnded = wasAdPlayingRef.current;
+      wasAdPlayingRef.current = false;
+      if (incrementEpoch || adJustEnded) {
+        epochRef.current += 1;
+      }
       void sendBgMessage({
         type: 'TIMELINE_SYNC',
         videoKey: key,
@@ -1312,16 +1335,28 @@ export function usePlayerBridge(options: PlayerBridgeOptions): PlayerBridgeState
     const onPlay = () => syncTimelineNow(false);
     const onPause = () => syncTimelineNow(false);
     const onRateChange = () => syncTimelineNow(false);
+    const onDurationOrLoad = () => {
+      if (wasAdPlayingRef.current && !callbacksRef.current.isAdPlaying?.()) {
+        syncTimelineNow(true);
+      }
+    };
 
     video.addEventListener('seeked', onSeeked);
     video.addEventListener('play', onPlay);
     video.addEventListener('pause', onPause);
     video.addEventListener('ratechange', onRateChange);
+    video.addEventListener('durationchange', onDurationOrLoad);
+    video.addEventListener('loadeddata', onDurationOrLoad);
 
     let tickCounter = 0;
     const timer = window.setInterval(() => {
+      const adNow = Boolean(callbacksRef.current.isAdPlaying?.());
+      if (adNow !== wasAdPlayingRef.current) {
+        syncTimelineNow(false);
+        return;
+      }
+      if (adNow || video.paused) return;
       const st = jobStateRef.current;
-      if (video.paused) return;
       tickCounter += 1;
       if (
         st.mode === 'stream' &&
@@ -1339,6 +1374,8 @@ export function usePlayerBridge(options: PlayerBridgeOptions): PlayerBridgeState
       video.removeEventListener('play', onPlay);
       video.removeEventListener('pause', onPause);
       video.removeEventListener('ratechange', onRateChange);
+      video.removeEventListener('durationchange', onDurationOrLoad);
+      video.removeEventListener('loadeddata', onDurationOrLoad);
       window.clearInterval(timer);
     };
   }, [syncTimelineNow, video]);

@@ -349,7 +349,7 @@ describe('Segmentation quality, acoustic pause preservation & 1:1 semantic align
 
   it('upgrades v2 schema/segment/prompt versions, presets,segmentation prompt examples, and auto-migrates legacy v1 maxCharsLatin:42 settings', () => {
     expect(SCHEMA_VERSION).toBe(4);
-    expect(SEGMENT_VERSION).toBe(2);
+    expect(SEGMENT_VERSION).toBe(3);
     expect(PROMPT_VERSION).toBe(2);
     expect(GRANULARITY_PRESETS.compact.maxCharsLatin).toBe(58);
     expect(GRANULARITY_PRESETS.standard.maxCharsLatin).toBe(84);

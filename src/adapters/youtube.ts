@@ -201,6 +201,14 @@ export class YouTubeAdapter implements PlayerAdapter {
     return isVideoInPictureInPicture(doc, video);
   }
 
+  isAdPlaying(_doc: Document, container: HTMLElement): boolean {
+    return (
+      container.classList.contains('ad-showing') ||
+      container.classList.contains('ad-interrupting') ||
+      Boolean(container.querySelector('.ytp-ad-player-overlay, .ytp-ad-player-overlay-layout'))
+    );
+  }
+
   observeSpaNavigation(win: Window, cb: (href: string, prevHref: string) => void): () => void {
     let lastHref = win.location.href;
     const notify = (next: string, prev: string) => {

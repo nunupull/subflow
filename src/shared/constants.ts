@@ -25,7 +25,7 @@ export const APP_NAME = 'SubFlow AI 字幕';
 export const AISUB_FORMAT_ID = 'subflow-aisub' as const;
 
 export const SCHEMA_VERSION = 4;
-export const SEGMENT_VERSION = 2;
+export const SEGMENT_VERSION = 3;
 export const PROMPT_VERSION = 2;
 /** 字幕基底轨道缓存键结构版本（保持 v2 以免样式/设置升级失效既有断句与译文缓存） */
 export const TRACK_CACHE_SCHEMA_VERSION = 2;

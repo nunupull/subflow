@@ -49,7 +49,7 @@ describe('shared constants & messages helpers', () => {
       origin: 'native-asr',
       segmentMode: 'llm',
     });
-    expect(base).toBe('v2|youtube:abc123:main|en-US|native-asr|llm|2');
+    expect(base).toBe('v2|youtube:abc123:main|en-US|native-asr|llm|3');
 
     const trans = buildTranslationKey({
       baseKey: base,

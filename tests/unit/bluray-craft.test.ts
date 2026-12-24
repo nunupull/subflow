@@ -140,7 +140,7 @@ describe('Schema v2 -> v3 Blu-ray settings migration & cache key stability', () 
 
   it('sets default preset to bluray with SCHEMA_VERSION=4 while preserving v2 track cache keys', () => {
     expect(SCHEMA_VERSION).toBe(4);
-    expect(SEGMENT_VERSION).toBe(2);
+    expect(SEGMENT_VERSION).toBe(3);
     expect(PROMPT_VERSION).toBe(2);
     expect(DEFAULT_SETTINGS.display.preset).toBe('bluray');
     expect(DEFAULT_SETTINGS.display.stripTrailingPeriod).toBe(true);
@@ -155,7 +155,7 @@ describe('Schema v2 -> v3 Blu-ray settings migration & cache key stability', () 
       origin: 'native-asr',
       segmentMode: 'llm',
     });
-    expect(baseKey).toBe('v2|youtube:claude123:main|en|native-asr|llm|2');
+    expect(baseKey).toBe('v2|youtube:claude123:main|en|native-asr|llm|3');
   });
 
   it('smoothly migrates schemaVersion < 3 capsule users to bluray while respecting custom outline/external-bar & persisting v3', async () => {

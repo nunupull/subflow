@@ -25,6 +25,7 @@ import {
   buildVideoKey,
   createDefaultSettings,
   IDB_NAME,
+  SEGMENT_VERSION,
 } from '@/shared/constants';
 import type {
   LlmProfile,
@@ -495,7 +496,7 @@ function makeTrack(videoId: string, overrides: Partial<SubtitleTrack> = {}): Sub
     origin: overrides.origin ?? 'native-asr',
     timingPrecision: 'word',
     segmentMode: overrides.segmentMode ?? 'llm',
-    segmentVersion: 1,
+    segmentVersion: overrides.segmentVersion ?? SEGMENT_VERSION,
     coveredRanges: [[0, 6000]],
     isComplete: true,
     cues: overrides.cues ?? [
@@ -1462,7 +1463,7 @@ describe('MV3 runtime hardening: legacy model migration, SW keepalive & YouTube 
       origin: 'native-manual',
       timingPrecision: 'cue',
       segmentMode: 'rule',
-      segmentVersion: 1,
+      segmentVersion: SEGMENT_VERSION,
       coveredRanges: [[0, 31_400]],
       // Partial / interrupted track from previous session before SW restart
       isComplete: false,

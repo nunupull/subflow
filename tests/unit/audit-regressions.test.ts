@@ -8,6 +8,7 @@ import {
   buildBaseKey,
   createDefaultSettings,
   IDB_NAME,
+  SEGMENT_VERSION,
 } from '@/shared/constants';
 import type { TranscriptInput } from '@/shared/types';
 import {
@@ -201,7 +202,7 @@ Today we study interpreters in detail.
       origin: 'asr-batch',
       timingPrecision: 'cue',
       segmentMode: 'rule',
-      segmentVersion: 2,
+      segmentVersion: SEGMENT_VERSION,
       sourceHash: 'old-asr-hash',
       coveredRanges: [[0, 5000]],
       isComplete: true,

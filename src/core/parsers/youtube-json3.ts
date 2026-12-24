@@ -33,7 +33,20 @@ const MIN_WORD_MS = 40;
 const DEFAULT_EVENT_DURATION_MS = 2500;
 const CJK_COUNT_RE =
   /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af\uff66-\uff9f]/g;
+const CJK_TEST_RE =
+  /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af\uff66-\uff9f]/;
 const ALPHA_NUM_COUNT_RE = /[A-Za-z0-9]/g;
+const STAGE_TAG_KEYWORDS =
+  '拍手喝采|拍手|音楽|BGM|笑い|笑|歓声|歌声|無音|ため息|咳|applause|music|laughter|cheering|singing|silence|instrumental|intro|outro|sigh|cough|sfx';
+const INLINE_STAGE_TAG_RE = new RegExp(
+  `(?:\\[\\s*(?:${STAGE_TAG_KEYWORDS})(?:[^\\]\\r\\n]{0,16})?\\]|\\(\\s*(?:${STAGE_TAG_KEYWORDS})(?:[^)\\r\\n]{0,16})?\\)|【\\s*(?:${STAGE_TAG_KEYWORDS})(?:[^】\\r\\n]{0,16})?】|[♪♫♬♩]+)`,
+  'giu',
+);
+const CJK_SUSTAINED_CADENCE_MS = 420;
+const LATIN_SUSTAINED_CADENCE_MS = 620;
+const MAX_LOCAL_CADENCE_STEP_MS = 2600;
+const MAX_SUSTAINED_TOKEN_MS = 1650;
+const MAX_TAIL_SUSTAIN_MS = 1500;
 
 /**
  * 基于发音字符长度估算单个词的自然发声时长（ms），
@@ -56,7 +69,22 @@ export function estimateSpokenTokenDurationMs(text: string): number {
   return Math.min(560, Math.max(130, 90 + alphaCount * 46));
 }
 
+function countCadenceUnits(text: string): number {
+  const cjkMatches = text.match(CJK_COUNT_RE);
+  const cjkCount = cjkMatches ? cjkMatches.length : 0;
+  if (cjkCount > 0) return cjkCount;
+  const alphaMatches = text.match(ALPHA_NUM_COUNT_RE);
+  const alphaCount = alphaMatches ? alphaMatches.length : 0;
+  return Math.max(1, Math.round(alphaCount / 5));
+}
+
+function stripStageNoiseTags(text: string): string {
+  return text.replace(INLINE_STAGE_TAG_RE, ' ');
+}
+
 interface InternalWord extends WordToken {
+  eventId: number;
+  eventTokenCount: number;
   eventEndMs: number;
   hasExplicitOffset: boolean;
 }
@@ -72,11 +100,50 @@ function isPureNoiseOrEmpty(text: string): boolean {
   return text.replace(/[\r\n\s\u200B-\u200D\uFEFF]+/g, '').length === 0;
 }
 
+function findNextHardReset(hardResets: ReadonlyArray<number>, afterMs: number): number {
+  let lo = 0;
+  let hi = hardResets.length - 1;
+  let ans = Number.POSITIVE_INFINITY;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    if (hardResets[mid] > afterMs) {
+      ans = hardResets[mid];
+      hi = mid - 1;
+    } else {
+      lo = mid + 1;
+    }
+  }
+  return ans;
+}
+
+function medianOf(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = values.slice().sort((a, b) => a - b);
+  const mid = sorted.length >>> 1;
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
 function finalizeEvents(events: ReadonlyArray<YoutubeJson3Event>): ParsedSubtitleResult {
   const internalWords: InternalWord[] = [];
   const rawCues: RawCue[] = [];
   let explicitOffsetCount = 0;
   let totalSegCount = 0;
+
+  // 收集 YouTube rolling ASR 的硬清屏事件（aAppend: 1 + 空换行 + dDurationMs === 0），锁定真实的乐句/停顿边界
+  const hardResetTimesMs: number[] = [];
+  for (let ei = 0; ei < events.length; ei++) {
+    const ev = events[ei];
+    if (!ev || typeof ev.tStartMs !== 'number' || !Number.isFinite(ev.tStartMs)) continue;
+    const joinedRaw = Array.isArray(ev.segs)
+      ? ev.segs.map((s) => (typeof s?.utf8 === 'string' ? s.utf8 : '')).join('')
+      : '';
+    const hasExplicitShortDur =
+      typeof ev.dDurationMs === 'number' && Number.isFinite(ev.dDurationMs) && ev.dDurationMs <= 20;
+    if (ev.aAppend === 1 && isPureNoiseOrEmpty(joinedRaw) && hasExplicitShortDur) {
+      hardResetTimesMs.push(Math.max(0, Math.round(ev.tStartMs)));
+    }
+  }
+  hardResetTimesMs.sort((a, b) => a - b);
 
   for (let ei = 0; ei < events.length; ei++) {
     const ev = events[ei];
@@ -92,9 +159,10 @@ function finalizeEvents(events: ReadonlyArray<YoutubeJson3Event>): ParsedSubtitl
       typeof ev.dDurationMs === 'number' && Number.isFinite(ev.dDurationMs) && ev.dDurationMs > 0
         ? Math.round(ev.dDurationMs)
         : DEFAULT_EVENT_DURATION_MS;
-    const eventEndMs = startMs + durationMs;
+    const nextResetMs = findNextHardReset(hardResetTimesMs, startMs);
+    const eventEndMs = Math.max(startMs + MIN_WORD_MS, Math.min(startMs + durationMs, nextResetMs));
 
-    const cueWords: WordToken[] = [];
+    const eventWords: InternalWord[] = [];
     let lastOffset = 0;
     let eventHasOffset = false;
 
@@ -105,8 +173,11 @@ function finalizeEvents(events: ReadonlyArray<YoutubeJson3Event>): ParsedSubtitl
       const rawUtf8 = decodeHtmlEntities(seg.utf8).replace(/\r?\n/g, ' ');
       if (isPureNoiseOrEmpty(rawUtf8)) continue;
 
+      const strippedStage = stripStageNoiseTags(rawUtf8);
+      if (isPureNoiseOrEmpty(strippedStage)) continue;
+
       const hasLeadingSpace = /^\s/.test(rawUtf8);
-      const cleaned = rawUtf8.replace(/\s+/g, ' ').trim();
+      const cleaned = strippedStage.replace(/\s+/g, ' ').trim();
       if (!cleaned) continue;
 
       totalSegCount++;
@@ -127,15 +198,22 @@ function finalizeEvents(events: ReadonlyArray<YoutubeJson3Event>): ParsedSubtitl
         startMs: wordStartMs,
         endMs: Math.min(eventEndMs, wordStartMs + estimatedDurMs),
         hasLeadingSpace,
+        eventId: ei,
+        eventTokenCount: 0,
         eventEndMs,
         hasExplicitOffset: hasExplicitOffset && (si === 0 || offsetMs > 0),
         ...(confidence !== undefined ? { confidence } : {}),
       };
-      internalWords.push(item);
-      cueWords.push(item);
+      eventWords.push(item);
     }
 
-    const cueText = sanitizeSubtitleText(joinedRaw);
+    if (eventWords.length === 0) continue;
+    for (const item of eventWords) {
+      item.eventTokenCount = eventWords.length;
+      internalWords.push(item);
+    }
+
+    const cueText = stripStageNoiseTags(sanitizeSubtitleText(joinedRaw)).replace(/\s+/g, ' ').trim();
     if (!cueText) continue;
 
     rawCues.push({
@@ -143,7 +221,7 @@ function finalizeEvents(events: ReadonlyArray<YoutubeJson3Event>): ParsedSubtitl
       startMs,
       endMs: eventEndMs,
       text: cueText,
-      ...(eventHasOffset ? { words: cueWords } : {}),
+      ...(eventHasOffset ? { words: eventWords } : {}),
     });
   }
 
@@ -151,19 +229,93 @@ function finalizeEvents(events: ReadonlyArray<YoutubeJson3Event>): ParsedSubtitl
   const hasWordTimestamps =
     explicitOffsetCount >= 2 || (totalSegCount > 0 && explicitOffsetCount / totalSegCount >= 0.2);
 
-  // 对词级时间戳做单调性与非重叠收敛（解决 rolling event dDurationMs 跨行重叠）
+  // 对词级时间戳做局部语速/拖音自适应收敛（常规演讲保持紧凑停顿，歌唱长音不断裂不早灭）
   const words: WordToken[] = [];
   if (hasWordTimestamps && internalWords.length > 0) {
     internalWords.sort((a, b) => a.startMs - b.startMs);
-    for (let i = 0; i < internalWords.length; i++) {
+    const n = internalWords.length;
+    const unitStepMs = new Float64Array(n);
+    const crossesHardReset = new Uint8Array(n);
+
+    for (let i = 0; i < n; i++) {
       const curr = internalWords[i];
       const next = internalWords[i + 1];
-      let endMs = Math.min(
-        curr.eventEndMs,
-        curr.startMs + estimateSpokenTokenDurationMs(curr.text),
-      );
+      if (!next) {
+        unitStepMs[i] = -1;
+        crossesHardReset[i] = 1;
+        continue;
+      }
+      const nextReset = findNextHardReset(hardResetTimesMs, curr.startMs);
+      const hitReset = nextReset <= next.startMs;
+      crossesHardReset[i] = hitReset ? 1 : 0;
+      const rawStep = next.startMs - curr.startMs;
+      if (!hitReset && rawStep > 0 && rawStep < MAX_LOCAL_CADENCE_STEP_MS) {
+        unitStepMs[i] = rawStep / countCadenceUnits(curr.text);
+      } else {
+        unitStepMs[i] = -1;
+      }
+    }
+
+    for (let i = 0; i < n; i++) {
+      const curr = internalWords[i];
+      const next = internalWords[i + 1];
+      const spokenDurMs = estimateSpokenTokenDurationMs(curr.text);
+      // 局部节奏滑窗严禁跨越 d=0 硬清屏边界，且按有效正步长数采集（前 5 / 后 4）并区分 CJK 与拉丁语速基线
+      const localSteps: number[] = [];
+      let backCount = 0;
+      for (let k = i; k >= 0 && backCount < 5; k--) {
+        if (k < i && crossesHardReset[k] === 1) break;
+        if (unitStepMs[k] > 0) {
+          localSteps.push(unitStepMs[k]);
+          backCount++;
+        }
+      }
+      let fwdCount = 0;
+      for (let k = i + 1; k < n && fwdCount < 4; k++) {
+        if (crossesHardReset[k - 1] === 1) break;
+        if (unitStepMs[k] > 0) {
+          localSteps.push(unitStepMs[k]);
+          fwdCount++;
+        }
+      }
+      const localMedianUnitStep = medianOf(localSteps);
+      const cadenceThreshold = CJK_TEST_RE.test(curr.text)
+        ? CJK_SUSTAINED_CADENCE_MS
+        : LATIN_SUSTAINED_CADENCE_MS;
+      const isSustainedCadence = localMedianUnitStep >= cadenceThreshold;
+
+      let targetDurMs = spokenDurMs;
+      if (isSustainedCadence) {
+        const units = countCadenceUnits(curr.text);
+        const rawStep = next ? next.startMs - curr.startMs : Number.POSITIVE_INFINITY;
+        const sameEvent = next !== undefined && next.eventId === curr.eventId;
+        const hitReset = crossesHardReset[i] === 1;
+
+        if (!hitReset && next && (sameEvent || rawStep < 1700) && rawStep <= Math.max(2200, localMedianUnitStep * units * 2.4)) {
+          const sustained = Math.min(
+            MAX_SUSTAINED_TOKEN_MS,
+            Math.max(spokenDurMs, Math.round(units * localMedianUnitStep * 0.92)),
+          );
+          targetDurMs = Math.min(sustained, Math.max(MIN_WORD_MS, rawStep - 40));
+        } else if (curr.eventTokenCount === 1 && !hitReset && next && rawStep >= 1700) {
+          // 孤立短呼喊（如前奏单字口号）后接 >= 1.7s 停顿时不向右拖尾，保留真实乐句间隙
+          targetDurMs = Math.min(560, spokenDurMs + 300);
+        } else if (hitReset || rawStep >= 2200) {
+          // 乐句尾音长拖音（前接连贯唱段、后接清屏或长间奏）按局部歌唱节奏自然延展至窗口结束
+          const tailCap = curr.eventTokenCount === 1 ? 750 : MAX_TAIL_SUSTAIN_MS;
+          targetDurMs = Math.min(
+            tailCap,
+            Math.max(spokenDurMs, Math.round(units * localMedianUnitStep * 0.95)),
+          );
+        } else {
+          targetDurMs = Math.min(950, Math.max(spokenDurMs, Math.round(units * localMedianUnitStep * 0.8)));
+        }
+      }
+
+      let endMs = Math.min(curr.eventEndMs, curr.startMs + targetDurMs);
       if (next && next.startMs > curr.startMs) {
-        endMs = Math.min(endMs, next.startMs);
+        const margin = isSustainedCadence && next.startMs - curr.startMs > 200 ? 40 : 0;
+        endMs = Math.min(endMs, next.startMs - margin);
       }
       if (endMs < curr.startMs + MIN_WORD_MS) {
         endMs = curr.startMs + MIN_WORD_MS;

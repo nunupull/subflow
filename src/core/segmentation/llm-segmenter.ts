@@ -190,12 +190,18 @@ export function buildSegmentationMessages(params: {
 function evaluateAlignment(
   alignment: AlignmentResult,
   baseThreshold: number,
+  options?: { homophoneCorrection?: boolean; cleanDisfluencies?: boolean },
 ): { ok: boolean; reasons: string[] } {
   const reasons: string[] = [];
-  const effectiveThreshold =
+  let effectiveThreshold =
     alignment.totalSourceAtoms < 20
       ? Math.max(0.55, baseThreshold - 0.18)
       : baseThreshold;
+  if (options?.homophoneCorrection) {
+    effectiveThreshold = Math.min(effectiveThreshold, Math.max(0.56, baseThreshold - 0.2));
+  } else if (options?.cleanDisfluencies) {
+    effectiveThreshold = Math.min(effectiveThreshold, Math.max(0.68, baseThreshold - 0.08));
+  }
 
   if (alignment.exceededEditLimit || alignment.cues.length === 0) {
     reasons.push('Output deviated drastically from the original transcript or was empty.');
@@ -341,8 +347,12 @@ export async function segmentWordsWithLlm(
           idPrefix: `w${wi}`,
           enableSoftMatch: homophoneCorrection || cleanDisfluencies || true,
           cleanDisfluencies,
+          homophoneCorrection,
         });
-        const check = evaluateAlignment(alignment, minSimilarity);
+        const check = evaluateAlignment(alignment, minSimilarity, {
+          homophoneCorrection,
+          cleanDisfluencies,
+        });
         if (check.ok) {
           chosenAlignment = alignment;
           usedLlm = true;

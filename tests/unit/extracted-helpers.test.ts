@@ -12,6 +12,7 @@ import {
   myersMatchIndices,
 } from '@/core/segmentation/diff-atoms';
 import { selectBestTrackCandidate, sortTracksByPriority } from '@/storage/track-selector';
+import { SEGMENT_VERSION } from '@/shared/constants';
 import type { SubtitleTrack, WordToken } from '@/shared/types';
 
 describe('extracted pure helper modules', () => {
@@ -58,7 +59,7 @@ describe('extracted pure helper modules', () => {
       origin,
       timingPrecision: 'word',
       segmentMode,
-      segmentVersion: 2,
+      segmentVersion: SEGMENT_VERSION,
       coveredRanges: [[0, 1000]],
       isComplete: true,
       cues: [],

@@ -155,6 +155,15 @@ function levenshteinDistance(a: string, b: string): number {
   return prev[m];
 }
 
+/** 将单个日语片假名字符（ァ-ヶ）折叠为平假名以便跨假名体软对齐 */
+function foldJapaneseKanaChar(ch: string): string {
+  const code = ch.charCodeAt(0);
+  if (code >= 0x30a1 && code <= 0x30f6) {
+    return String.fromCharCode(code - 0x60);
+  }
+  return ch;
+}
+
 /**
  * 计算两个规范化原子的词形/同音相似度（0..1，>= 0.72 视为软匹配）
  */
@@ -162,8 +171,11 @@ export function computeAtomSimilarity(a: string, b: string): number {
   if (a === b) return 1;
   if (!a || !b) return 0;
 
-  // 单字 CJK 同音检查
+  // 单字 CJK 同音与日语平/片假名等价检查
   if (a.length === 1 && b.length === 1) {
+    if (foldJapaneseKanaChar(a) === foldJapaneseKanaChar(b)) {
+      return 0.96;
+    }
     const ga = CJK_HOMOPHONE_MAP.get(a);
     if (ga !== undefined && ga === CJK_HOMOPHONE_MAP.get(b)) {
       return 0.82;

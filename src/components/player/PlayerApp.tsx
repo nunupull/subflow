@@ -131,14 +131,17 @@ export function PlayerApp(props: PlayerAppProps): React.ReactElement {
     });
   }, []);
 
-  // 前置回调 refs，便于传递给 bridge hook
   const commandHandlerRef = useRef<(cmd: PlayerBridgeCommand) => void>(() => undefined);
   const displayMediaStartRef = useRef<() => Promise<boolean>>(async () => false);
-
+  const checkAdPlaying = useCallback(
+    () => Boolean(adapter.isAdPlaying?.(document, playerContainer, video)),
+    [adapter, playerContainer, video],
+  );
   const bridge = usePlayerBridge({
     video,
     initialContext,
     isBareVideoFullscreen,
+    isAdPlaying: checkAdPlaying,
     onUrlChanged,
     onCommand: (cmd) => commandHandlerRef.current(cmd),
     onRequestDisplayMediaFallback: () => {
@@ -1136,7 +1139,6 @@ export function PlayerApp(props: PlayerAppProps): React.ReactElement {
         pointerEvents: 'none',
       }}
     >
-      {/* 双语字幕渲染层（裸 <video> 全屏时由原生 TextTrack 接管；PiP 时主窗与小窗可同步观看） */}
       {!isBareVideoFullscreen && (
         <SubtitleOverlay
           video={video}
@@ -1149,16 +1151,12 @@ export function PlayerApp(props: PlayerAppProps): React.ReactElement {
           loopCue={loopCue}
           activeLookupWord={wordAnchor?.word ?? null}
           isControlBarVisible={isControlBarVisible}
+          isAdPlaying={checkAdPlaying}
           containerWidth={containerSize.width}
           containerHeight={containerSize.height}
-          onCommitPosition={(x, y) =>
-            void updateSettings({ display: { positionXPercent: x, positionYPercent: y } })
-          }
+          onCommitPosition={(x, y) => void updateSettings({ display: { positionXPercent: x, positionYPercent: y } })}
           onResetPosition={() => showNotice(OVERLAY_COPY.resetPositionToast, 'info')}
-          onExitLoop={() => {
-            setLoopCue(null);
-            showNotice(TOAST_COPY.loopDisabled, 'info');
-          }}
+          onExitLoop={() => { setLoopCue(null); showNotice(TOAST_COPY.loopDisabled, 'info'); }}
           onWordClick={handleWordClick}
         />
       )}

@@ -475,6 +475,67 @@ const TIGHT_CJK_HEAD_CHARS = new Set([
   '们',
 ]);
 
+// 日语黏着助词与动词/形容词活用助动词（不得在连续语流中从词干劈开到下一行句首）
+const TIGHT_JA_HEAD_TOKENS = new Set([
+  'の',
+  'が',
+  'を',
+  'に',
+  'へ',
+  'と',
+  'で',
+  'も',
+  'は',
+  'ば',
+  'か',
+  'な',
+  'ね',
+  'よ',
+  'わ',
+  'や',
+  'から',
+  'まで',
+  'より',
+  'だけ',
+  'しか',
+  'ほど',
+  'くらい',
+  'ぐらい',
+  'など',
+  'とか',
+  'って',
+  'にとって',
+  'について',
+  'として',
+  'た',
+  'だ',
+  'て',
+  'ない',
+  'なかっ',
+  'ます',
+  'まし',
+  'ません',
+  'たい',
+  'たく',
+  'てる',
+  'てく',
+  'ていく',
+  'ちゃう',
+  'じゃう',
+  'れる',
+  'られる',
+  'せる',
+  'させる',
+  'ましょう',
+  'でしょう',
+  'んです',
+  'のです',
+]);
+
+const JA_PREV_CHAR_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/;
+const JA_BOUND_SILENCE_EXEMPT_MS = 1150;
+const JA_SOKUON_TAIL_RE = /[っッ]$/;
+
 /** 规范化单个英文词（统一弯撇号为 ASCII `'`，剥离首尾标点并转小写） */
 export function normalizeSyntaxWord(raw: string): string {
   if (!raw) return '';
@@ -520,7 +581,6 @@ export function isTightSyntaxWordPair(
   cjkMode = false,
   gapMs = 0,
 ): boolean {
-  if (gapMs >= SYNTAX_LONG_SILENCE_EXEMPT_MS) return false;
   if (hasExplicitBreakPunctuation(prevRaw)) return false;
 
   if (cjkMode) {
@@ -529,11 +589,20 @@ export function isTightSyntaxWordPair(
     if (!prevTrim || !nextTrim) return false;
     const lastCh = prevTrim[prevTrim.length - 1];
     const firstCh = nextTrim[0];
+    // 日语促音尾（撮っ|て、とっ|て）与黏着助词/助动词在 < 1150ms 连续发声内禁止中劈
+    if (gapMs < JA_BOUND_SILENCE_EXEMPT_MS && JA_PREV_CHAR_RE.test(lastCh)) {
+      if (JA_SOKUON_TAIL_RE.test(prevTrim)) return true;
+      const nextClean = nextTrim.replace(/[。！？、，,.!?]+$/g, '');
+      if (nextClean && TIGHT_JA_HEAD_TOKENS.has(nextClean)) return true;
+    }
+    if (gapMs >= SYNTAX_LONG_SILENCE_EXEMPT_MS) return false;
     if (lastCh && TIGHT_CJK_TAIL_CHARS.has(lastCh)) return true;
     if (firstCh && TIGHT_CJK_HEAD_CHARS.has(firstCh)) return true;
     if (TIGHT_CJK_TAIL_WORDS.some((w) => prevTrim.endsWith(w))) return true;
     return false;
   }
+
+  if (gapMs >= SYNTAX_LONG_SILENCE_EXEMPT_MS) return false;
 
   const prev = normalizeSyntaxWord(prevRaw);
   const next = normalizeSyntaxWord(nextRaw);

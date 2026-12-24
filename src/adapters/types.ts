@@ -39,6 +39,8 @@ export interface PlayerAdapter {
   extractNativeTrackInfos?(video: HTMLVideoElement): NativeCaptionTrackInfo[];
   /** 可选：探测当前视频是否处于画中画（Picture-in-Picture）状态 */
   isPictureInPicture?(doc: Document, video: HTMLVideoElement | null): boolean;
+  /** 可选：探测播放器当前是否正在播贴片/中插广告（避免主视频字幕与时钟污染广告段） */
+  isAdPlaying?(doc: Document, container: HTMLElement, video: HTMLVideoElement | null): boolean;
 }
 
 interface SavedInlineStyles {

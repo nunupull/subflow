@@ -14,6 +14,7 @@ import {
   measureSpeechWeight,
 } from '../utils/text';
 import { segmentWordsByRules } from './rule-segmenter';
+import { splitCuesOnInternalSilence } from './silence-split';
 import { isTightSyntaxWordPair, normalizeSyntaxWord } from './syntax-guard';
 
 const LATIN_ORPHANS = new Set([
@@ -240,8 +241,16 @@ export function splitFormattedCuePreservingText(
       const rightPreview = chars.slice(i, Math.min(chars.length, i + 3)).join('').trim();
       if (isTightSyntaxWordPair(leftPreview, rightPreview, undefined, true, 0)) {
         cost += 200;
-      } else if (CJK_SPLIT_PREFIXES.some((p) => rightPreview.startsWith(p))) {
-        cost -= 22;
+      } else {
+        if (CJK_SPLIT_PREFIXES.some((p) => rightPreview.startsWith(p))) {
+          cost -= 22;
+        }
+        // 优先在日语助词后切分从句（如「存在が | 世界を」），避免把双汉字词（如「世 | 界」）拦腰劈开
+        if (/[がはをにでともへ]/.test(prev) && !/[ぁ-ゖァ-ヶ]/.test(curr)) {
+          cost -= 28;
+        } else if (/[\u4e00-\u9fff]/.test(prev) && /[\u4e00-\u9fff]/.test(curr)) {
+          cost += 26;
+        }
       }
 
       if (cost < bestCost) {
@@ -577,15 +586,16 @@ export function applyReadabilityPostProcess(
       }
       merged.push(curr);
     }
-    cues = merged;
+    cues = splitCuesOnInternalSilence(merged, cjkMode);
 
     // 3. 超长句二次切分（对 LLM 断句绝不调用会抹杀大小写与标点的 segmentWordsByRules；
-    //    若文本本身是跨间奏拉长的短碎句 width <= maxChars * 0.55，不拆碎单词，交由 Step 4 收敛尾音停留时长）
+    //    仅对无词级时间戳的跨间奏短句交由 Step 4 收敛尾音停留时长，有词级时仍按 hardMaxDurationMs 切分）
     const resplit: SegmentedCue[] = [];
     for (const cue of cues) {
       const width = measureDisplayWidth(cue.text, cjkMode);
       const dur = cue.endMs - cue.startMs;
-      const isShortMusicGapCue = width <= maxChars * 0.55;
+      const hasMultiWords = Boolean(cue.words && cue.words.length >= 2);
+      const isShortMusicGapCue = width <= maxChars * 0.55 && !hasMultiWords;
 
       if (cue.segmentedBy === 'llm') {
         if (width <= maxChars * 1.35 && (dur <= hardMaxDurationMs || isShortMusicGapCue)) {
