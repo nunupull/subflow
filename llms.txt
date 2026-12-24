@@ -1,0 +1,30 @@
+# SubFlow
+
+> Open-source Chrome and Microsoft Edge Manifest V3 extension for generating bilingual subtitles on web videos and local audio/video files via BYOK live ASR, semantic sentence merging, and video-wide terminology alignment.
+
+## Core Facts
+- Repository: https://github.com/nunupull/subflow
+- Live Interactive Preview: https://nunupull.github.io/subflow/
+- Prebuilt Releases: https://github.com/nunupull/subflow/releases
+- License: MIT
+- Platform: Chrome 116+ & Microsoft Edge 116+ (Manifest V3) + optional Python 3.12+ loopback companion (`127.0.0.1:8765`)
+- Architecture: WXT, React, TypeScript, Offscreen AudioWorklet (`16 kHz` mono resampling), IndexedDB local subtitle cache
+- Privacy & Cost Model: Pure client-side BYOK direct to user-chosen LLM (DeepSeek, OpenAI, Claude, Gemini, Groq, SiliconFlow, Ollama) and ASR (Deepgram Nova-3, Groq Whisper, ElevenLabs Scribe, AssemblyAI, DashScope, SenseVoice, local faster-whisper) with static Prefix Cache prompt layout.
+
+## What It Does
+- Captures active tab audio (`tabCapture`) to transcribe and translate uncaptioned videos live, adapting silence thresholds dynamically under continuous music accompaniment.
+- Reads native/auto captions on YouTube, Bilibili, X, Coursera, Udemy, TED, Vimeo, and HTML5 players, merging fragmented 2-second auto-caption cues into complete sentences before contextual translation.
+- Applies 16 domain presets and full-video terminology glossaries with static system-prompt prefixes to maximize server-side Prefix Cache savings.
+- Supports 34 target languages, fullscreen and Picture-in-Picture mounting, word-level highlight, click-word lookup, single-sentence loop (`Alt + L`), and timing offset nudging.
+- Includes an in-browser local media studio for `.mp4`, `.mkv`, `.webm`, `.mp3`, `.wav`, `.m4a`, `.srt`, and `.vtt` files with exports to `SRT`, `VTT`, `ASS`, `TXT`, `Markdown`, and `.aisub.json`.
+
+## Intentional Scope Boundaries (What It Does NOT Do)
+- Strictly video and local audio/video subtitles only: automatically ignores muted looping decorative `<video>` elements on article pages.
+- Does not bundle general web page translation or reading wordbooks (handled separately by ContextFlow: https://github.com/nunupull/contextflow).
+- Does not upload local media files to a project-operated cloud server and does not bypass DRM, paywalls, or CAPTCHAs.
+
+## Documentation Index
+- English README: https://github.com/nunupull/subflow/blob/main/README.en.md
+- Chinese README: https://github.com/nunupull/subflow/blob/main/README.md
+- Engineering Constitution: https://github.com/nunupull/subflow/blob/main/docs/ENGINEERING_CONSTITUTION.md
+- Architecture Decisions: https://github.com/nunupull/subflow/tree/main/docs/decisions

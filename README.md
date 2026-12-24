@@ -2,7 +2,7 @@
   <img src="public/icon/128.png" width="72" height="72" alt="">
   <h1>SubFlow</h1>
   <p>为无字幕或外语视频生成双语字幕的 Chrome / Edge 扩展，支持实时语音转写、语义断句与本地音视频处理。</p>
-  <p><a href="#为什么做这个项目">为什么做这个项目</a> · <a href="#可以做什么">可以做什么</a> · <a href="#快速安装">快速安装</a> · <a href="#接口配置">接口配置</a> · <a href="#从源码构建">从源码构建</a></p>
+  <p><a href="./README.en.md">English</a> · <a href="https://nunupull.github.io/subflow/">在线交互预览</a> · <a href="https://github.com/nunupull/subflow/releases">下载预构建包</a> · <a href="#为什么做这个项目">为什么做这个项目</a> · <a href="#快速安装">快速安装</a> · <a href="#接口配置">接口配置</a></p>
 </div>
 
 <table>
@@ -168,6 +168,17 @@ npm test                   # 运行 Vitest 单元测试
 npm run build              # 构建 Chrome / Edge MV3 扩展产物至 .output/chrome-mv3
 node tests/e2e/verify.mjs  # 运行静态检查与 Playwright 浏览器端到端测试
 ```
+
+## 协同工作流工具
+
+本项目属于一套职责单一、本地优先、基于开放明文格式（`.md`、`.tsv`、`.srt`、`.pdf`）衔接的个人阅读与写作工具链：
+
+| 使用场景 | 项目 | 衔接方式 |
+| --- | --- | --- |
+| 在线外文网页精读 | [ContextFlow](https://github.com/nunupull/contextflow) | 全文语境双语翻译、公式保留、单击原位留痕与本地生词本 |
+| 观看外语公开课与访谈 | **SubFlow**（本仓库） | 无字幕视频实时转写、碎轴自动字幕按句意重断句与本地音视频多格式字幕导出 |
+| 打印或平板批注外刊 | [Foreign Press PDF](https://github.com/nunupull/foreign-press-pdf) | 将英文长文排成带当页对齐词汇栏、结构图与长难句解析的双语 LaTeX 精读讲义 |
+| 文献摘录、白板理结构与长文成稿 | [Cure](https://github.com/nunupull/cure) | 基于本机 `node:sqlite` 与 Yjs 的二维白板与连续长文双向同步写作应用 |
 
 ## 许可证
 

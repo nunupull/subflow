@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SubFlow — Live ASR &amp; Semantic Bilingual Video Subtitles</title>
+  <meta name="description" content="Open-source BYOK Chrome & Edge extension for live uncaptioned video transcription, semantic sentence merging of fragmented auto-captions, and local media subtitle export." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="SubFlow — Live ASR &amp; Semantic Bilingual Subtitles" />
+  <meta property="og:description" content="Merge fragmented 2-second auto-captions into natural sentences, transcribe uncaptioned videos live, and export local audio/video to 6 subtitle formats with your own API key." />
+  <meta property="og:image" content="https://nunupull.github.io/subflow/social-preview.png" />
+  <meta property="og:url" content="https://nunupull.github.io/subflow/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://nunupull.github.io/subflow/social-preview.png" />
+  <link rel="icon" href="./icon-128.png" />
+  <style>
+    :root { --bg: #faf9f6; --card: #ffffff; --ink: #18181b; --muted: #52525b; --line: #e4e4e7; --accent: #0f766e; --accent-soft: #f0fdfa; --warn: #9a3412; --warn-soft: #fff7ed; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 36px 24px 72px; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 20px; }
+    .brand { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; }
+    .brand img { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); }
+    .brand strong { font-size: 22px; letter-spacing: -0.02em; }
+    nav { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    nav a { color: var(--ink); text-decoration: none; font-size: 15px; font-weight: 500; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
+    nav a.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .hero { padding: 40px 0 28px; }
+    h1 { font-size: clamp(30px, 4.4vw, 44px); line-height: 1.15; letter-spacing: -0.025em; margin: 0 0 14px; }
+    .lead { font-size: 18px; color: var(--muted); max-width: 790px; margin: 0 0 22px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 10px; }
+    .pill { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 14px; font-weight: 600; }
+    .sandbox { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 24px; margin: 26px 0 38px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05); }
+    .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+    .toolbar h2 { margin: 0; font-size: 20px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    button { cursor: pointer; font: 600 14px/1.2 inherit; padding: 9px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+    button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .split { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; }
+    @media (max-width: 820px) { .split { grid-template-columns: 1fr; } }
+    .stage { background: #18181b; color: #f4f4f5; border-radius: 12px; padding: 22px; min-height: 270px; display: flex; flex-direction: column; justify-content: space-between; }
+    .stage-meta { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #a1a1aa; font-family: Consolas, monospace; }
+    .cue-box { background: rgba(24, 24, 27, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; padding: 16px 18px; margin: 18px 0; }
+    .cue-en { font-size: 18px; font-weight: 600; color: #ffffff; margin-bottom: 6px; }
+    .cue-zh { font-size: 17px; color: #99f6e4; }
+    .cue-zh.raw { color: #fdba74; }
+    .cue-list { display: flex; flex-direction: column; gap: 10px; }
+    .cue-row { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); cursor: pointer; font-size: 14px; }
+    .cue-row.active { border-color: var(--accent); background: var(--accent-soft); }
+    .cue-row.raw-row { border-left: 3px solid var(--warn); background: var(--warn-soft); }
+    pre { margin: 14px 0 0; padding: 14px; border-radius: 8px; background: #18181b; color: #e4e4e7; font: 14px/1.55 Consolas, monospace; overflow-x: auto; }
+    .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin: 28px 0 40px; }
+    @media (max-width: 760px) { .gallery { grid-template-columns: 1fr; } }
+    figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    figure img { width: 100%; display: block; border-bottom: 1px solid var(--line); }
+    figcaption { padding: 12px 16px; font-size: 15px; font-weight: 600; }
+    footer { border-top: 1px solid var(--line); padding-top: 22px; font-size: 15px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+    footer a { color: var(--ink); font-weight: 500; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="https://github.com/nunupull/subflow">
+        <img src="./icon-128.png" alt="SubFlow icon" />
+        <strong>SubFlow</strong>
+      </a>
+      <nav>
+        <a href="https://github.com/nunupull/subflow/blob/main/README.en.md">English Docs</a>
+        <a href="https://github.com/nunupull/subflow/blob/main/README.md">中文文档</a>
+        <a href="./llms.txt">llms.txt</a>
+        <a class="primary" href="https://github.com/nunupull/subflow/releases">Download Extension (.zip)</a>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <h1>Complete bilingual sentences, even on uncaptioned videos.</h1>
+      <p class="lead">Capture active tab audio for live ASR, merge 2-second broken auto-captions into natural sentences with video-wide terminology alignment, or drop local lectures directly into the in-browser subtitle studio.</p>
+      <div class="pills">
+        <span class="pill">Live Tab Audio ASR</span>
+        <span class="pill">Semantic Sentence Merging</span>
+        <span class="pill">16 Domain Presets · Prefix Cache</span>
+        <span class="pill">6 Local Export Formats</span>
+        <span class="pill">MIT License</span>
+      </div>
+    </section>
+
+    <section class="sandbox" aria-label="Subtitle Comparison Sandbox">
+      <div class="toolbar">
+        <h2>Interactive Comparison · Fragmented Auto-Captions vs. SubFlow</h2>
+        <div class="btn-group">
+          <button id="mode-merged" class="active" type="button">SubFlow Semantic Merge</button>
+          <button id="mode-raw" type="button">Raw 2s Auto-Captions</button>
+          <button id="fmt-srt" class="active" type="button">SRT</button>
+          <button id="fmt-md" type="button">Markdown</button>
+        </div>
+      </div>
+
+      <div class="split">
+        <div>
+          <div class="stage">
+            <div class="stage-meta">
+              <span id="stage-label">MODE: SUBFLOW SEMANTIC MERGE (TECH LECTURE PRESET)</span>
+              <span id="stage-time">00:12.40 -&gt; 00:19.10</span>
+            </div>
+            <div class="cue-box">
+              <div class="cue-en" id="cue-en"></div>
+              <div class="cue-zh" id="cue-zh"></div>
+            </div>
+            <div class="stage-meta">
+              <span>Terminology Locked: prefix cache -&gt; 前缀缓存 · write-ahead log -&gt; 预写日志</span>
+              <span>34 Target Languages</span>
+            </div>
+          </div>
+          <pre id="export-preview"></pre>
+        </div>
+
+        <div class="cue-list" id="cue-list"></div>
+      </div>
+    </section>
+
+    <section class="gallery">
+      <figure>
+        <img src="./images/after-subflow-bilingual.png" alt="SubFlow merged bilingual subtitles and transcript sidebar" />
+        <figcaption>Semantic Re-Segmentation &amp; Bilingual Sidebar</figcaption>
+      </figure>
+      <figure>
+        <img src="./images/local-video-studio.png" alt="SubFlow local media studio with waveform and six export formats" />
+        <figcaption>In-Browser Local Media Studio (No Cloud Upload)</figcaption>
+      </figure>
+    </section>
+
+    <footer>
+      <div>Local-First Workflow: <a href="https://nunupull.github.io/contextflow/">ContextFlow</a> · <a href="https://github.com/nunupull/foreign-press-pdf">Foreign Press PDF</a> · <a href="https://nunupull.github.io/cure/">Cure</a> · <a href="https://nunupull.github.io/meteor-studio/">Meteor Studio</a></div>
+      <div><a href="https://github.com/nunupull/subflow">github.com/nunupull/subflow</a></div>
+    </footer>
+  </div>
+
+  <script>
+    const RAW_CUES = [
+      { t: '00:12.40 -> 00:14.60', en: 'Because the write-ahead log keeps', zh: '因为提前写记录保持着' },
+      { t: '00:14.60 -> 00:16.90', en: 'every commit sequential on disk you', zh: '每次提交按顺序在磁盘上你' },
+      { t: '00:16.90 -> 00:19.10', en: 'never lose drafts when power drops.', zh: '不会丢失草稿当电源掉的时候。' }
+    ];
+    const MERGED_CUES = [
+      { t: '00:12.40 -> 00:19.10', en: 'Because the write-ahead log keeps every commit sequential on disk, you never lose drafts when power drops.', zh: '由于预写日志将每次提交按顺序追加写入磁盘，即使突然断电也不会丢失草稿。' },
+      { t: '00:19.20 -> 00:25.40', en: 'Keeping the system prompt prefix identical across batches lets the provider reuse its prefix cache.', zh: '在各分段请求间保持系统提示词前缀完全一致，可让接口稳定复用服务端前缀缓存。' }
+    ];
+    let mode = 'merged';
+    let fmt = 'srt';
+    let activeIdx = 0;
+
+    function render() {
+      const list = mode === 'merged' ? MERGED_CUES : RAW_CUES;
+      if (activeIdx >= list.length) activeIdx = 0;
+      const cur = list[activeIdx];
+      document.getElementById('stage-label').textContent = mode === 'merged'
+        ? 'MODE: SUBFLOW SEMANTIC MERGE (TECH LECTURE PRESET)'
+        : 'MODE: RAW 2S AUTO-CAPTIONS (LITERAL PER-LINE)';
+      document.getElementById('stage-time').textContent = cur.t;
+      document.getElementById('cue-en').textContent = cur.en;
+      const zhEl = document.getElementById('cue-zh');
+      zhEl.textContent = cur.zh;
+      zhEl.className = mode === 'merged' ? 'cue-zh' : 'cue-zh raw';
+
+      const container = document.getElementById('cue-list');
+      container.textContent = '';
+      list.forEach((item, i) => {
+        const div = document.createElement('div');
+        div.className = 'cue-row' + (i === activeIdx ? ' active' : '') + (mode === 'raw' ? ' raw-row' : '');
+        const meta = document.createElement('strong');
+        meta.textContent = item.t;
+        const p1 = document.createElement('div');
+        p1.textContent = item.en;
+        const p2 = document.createElement('div');
+        p2.textContent = item.zh;
+        div.append(meta, p1, p2);
+        div.addEventListener('click', () => { activeIdx = i; render(); });
+        container.appendChild(div);
+      });
+
+      const out = fmt === 'srt'
+        ? list.map((c, i) => (i + 1) + '\n00:' + c.t.replace(' -> ', ',000 --> 00:') + ',000\n' + c.en + '\n' + c.zh).join('\n\n')
+        : list.map((c) => '- **[' + c.t + ']** ' + c.en + '\n  ' + c.zh).join('\n\n');
+      document.getElementById('export-preview').textContent = out;
+    }
+
+    document.getElementById('mode-merged').addEventListener('click', (e) => {
+      mode = 'merged'; activeIdx = 0;
+      e.target.classList.add('active');
+      document.getElementById('mode-raw').classList.remove('active');
+      render();
+    });
+    document.getElementById('mode-raw').addEventListener('click', (e) => {
+      mode = 'raw'; activeIdx = 0;
+      e.target.classList.add('active');
+      document.getElementById('mode-merged').classList.remove('active');
+      render();
+    });
+    document.getElementById('fmt-srt').addEventListener('click', (e) => {
+      fmt = 'srt';
+      e.target.classList.add('active');
+      document.getElementById('fmt-md').classList.remove('active');
+      render();
+    });
+    document.getElementById('fmt-md').addEventListener('click', (e) => {
+      fmt = 'md';
+      e.target.classList.add('active');
+      document.getElementById('fmt-srt').classList.remove('active');
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>
