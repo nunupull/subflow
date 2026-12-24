@@ -141,7 +141,7 @@ export function PermissionBubble(props: PermissionBubbleProps): React.ReactEleme
             padding: '4px 8px',
             borderRadius: '6px',
             backgroundColor: 'rgba(255, 255, 255, 0.06)',
-            fontSize: '11px',
+            fontSize: '12px',
             color: 'rgba(245, 246, 250, 0.72)',
           }}
         >
@@ -171,7 +171,7 @@ export function PermissionBubble(props: PermissionBubbleProps): React.ReactEleme
             padding: '0 10px',
             borderRadius: '8px',
             border: isFullscreen ? 'none' : '1px solid rgba(255, 255, 255, 0.14)',
-            backgroundColor: isFullscreen ? '#6366F1' : 'rgba(255, 255, 255, 0.08)',
+            backgroundColor: isFullscreen ? '#059669' : 'rgba(255, 255, 255, 0.08)',
             color: '#FFFFFF',
             fontSize: '12px',
             fontWeight: 500,
@@ -231,7 +231,7 @@ export function PermissionBubble(props: PermissionBubbleProps): React.ReactEleme
           marginTop: '10px',
           paddingTop: '8px',
           borderTop: '1px solid rgba(255, 255, 255, 0.07)',
-          fontSize: '11px',
+          fontSize: '12px',
           lineHeight: '15px',
           color: 'rgba(245, 246, 250, 0.48)',
         }}

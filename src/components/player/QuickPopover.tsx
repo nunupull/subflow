@@ -98,7 +98,7 @@ function ToggleSwitch(props: {
         padding: '0px',
         borderRadius: '9999px',
         border: 'none',
-        backgroundColor: checked ? '#6366F1' : 'rgba(255, 255, 255, 0.18)',
+        backgroundColor: checked ? '#10B981' : 'rgba(255, 255, 255, 0.18)',
         cursor: 'pointer',
         flexShrink: 0,
         transition: 'background-color 180ms ease-out',
@@ -358,7 +358,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-          <Sparkles size={14} style={{ color: '#818CF8', flexShrink: 0 }} />
+          <Sparkles size={14} style={{ color: '#34D399', flexShrink: 0 }} />
           <span style={{ fontSize: '13px', fontWeight: 600, color: '#F5F6FA' }}>
             {POPOVER_COPY.title}
           </span>
@@ -378,7 +378,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                   : cached
                     ? '#34D399'
                     : 'rgba(245, 246, 250, 0.72)',
-              fontSize: '11px',
+              fontSize: '12px',
               whiteSpace: 'nowrap',
             }}
           >
@@ -435,8 +435,8 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                 gap: '7px',
                 padding: '8px 10px',
                 borderRadius: '8px',
-                border: '1px solid rgba(129, 140, 248, 0.24)',
-                backgroundColor: 'rgba(129, 140, 248, 0.08)',
+                border: '1px solid rgba(52, 211, 153, 0.24)',
+                backgroundColor: 'rgba(52, 211, 153, 0.08)',
               }}
             >
               <div
@@ -472,7 +472,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                       size={12}
                       strokeWidth={2.2}
                       className="sf-spin"
-                      style={{ color: '#818CF8', flexShrink: 0 }}
+                      style={{ color: '#34D399', flexShrink: 0 }}
                     />
                   )}
                   <div
@@ -484,7 +484,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                   >
                     <span
                       style={{
-                        fontSize: '11px',
+                        fontSize: '12px',
                         fontWeight: 500,
                         lineHeight: '15px',
                         color: '#E2E4F0',
@@ -498,8 +498,8 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                     {(progressPctText || etaText) && (
                       <span
                         style={{
-                          fontSize: '11px',
-                          lineHeight: '14px',
+                          fontSize: '12px',
+                          lineHeight: '16px',
                           color: 'rgba(245, 246, 250, 0.6)',
                           fontVariantNumeric: 'tabular-nums',
                         }}
@@ -530,7 +530,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                     border: '1px solid rgba(248, 113, 113, 0.34)',
                     backgroundColor: 'rgba(248, 113, 113, 0.16)',
                     color: '#FCA5A5',
-                    fontSize: '11px',
+                    fontSize: '12px',
                     fontWeight: 500,
                     whiteSpace: 'nowrap',
                     cursor: 'pointer',
@@ -568,7 +568,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                       height: '100%',
                       width: formatPercent(Math.max(0.04, jobState.progress ?? 0)),
                       borderRadius: '9999px',
-                      backgroundColor: '#818CF8',
+                      backgroundColor: '#34D399',
                       transition: 'width 200ms ease-out',
                     }}
                   />
@@ -579,7 +579,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                       height: '100%',
                       width: isStreamCapturing ? '100%' : '40%',
                       borderRadius: '9999px',
-                      backgroundColor: isStreamCapturing ? '#34D399' : '#818CF8',
+                      backgroundColor: isStreamCapturing ? '#34D399' : '#38BDF8',
                     }}
                   />
                 )}
@@ -599,7 +599,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                   height: '30px',
                   borderRadius: '8px',
                   border: 'none',
-                  backgroundColor: '#6366F1',
+                  backgroundColor: '#059669',
                   color: '#FFFFFF',
                   fontSize: '12px',
                   fontWeight: 500,
@@ -643,7 +643,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
             alignItems: 'center',
             justifyContent: 'space-between',
             marginBottom: '6px',
-            fontSize: '11px',
+            fontSize: '12px',
             color: 'rgba(245, 246, 250, 0.56)',
           }}
         >
@@ -658,8 +658,8 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                 gap: '3px',
                 border: 'none',
                 backgroundColor: 'transparent',
-                color: '#A5B4FC',
-                fontSize: '11px',
+                color: '#6EE7B7',
+                fontSize: '12px',
                 cursor: 'pointer',
                 padding: '0px',
               }}
@@ -892,7 +892,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
             alignItems: 'center',
             justifyContent: 'space-between',
             marginBottom: '6px',
-            fontSize: '11px',
+            fontSize: '12px',
             color: 'rgba(245, 246, 250, 0.56)',
           }}
         >
@@ -906,7 +906,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                   border: 'none',
                   backgroundColor: 'transparent',
                   color: '#FBBF24',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   cursor: 'pointer',
                   padding: '0px',
                 }}
@@ -926,7 +926,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                 border: 'none',
                 backgroundColor: 'transparent',
                 color: 'rgba(245, 246, 250, 0.72)',
-                fontSize: '11px',
+                fontSize: '12px',
                 cursor: 'pointer',
                 padding: '0px',
               }}
@@ -956,10 +956,10 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                     padding: '6px 8px',
                     borderRadius: '7px',
                     border: active
-                      ? '1px solid rgba(129, 140, 248, 0.4)'
+                      ? '1px solid rgba(52, 211, 153, 0.4)'
                       : '1px solid rgba(255, 255, 255, 0.06)',
                     backgroundColor: active
-                      ? 'rgba(129, 140, 248, 0.14)'
+                      ? 'rgba(52, 211, 153, 0.14)'
                       : 'rgba(255, 255, 255, 0.04)',
                     color: active ? '#F5F6FA' : 'rgba(245, 246, 250, 0.74)',
                     fontSize: '12px',
@@ -978,7 +978,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                   </span>
                   <span
                     style={{
-                      fontSize: '11px',
+                      fontSize: '12px',
                       color: 'rgba(245, 246, 250, 0.48)',
                       fontVariantNumeric: 'tabular-nums',
                       flexShrink: 0,
@@ -997,7 +997,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
               borderRadius: '7px',
               backgroundColor: 'rgba(255, 255, 255, 0.03)',
               color: 'rgba(245, 246, 250, 0.44)',
-              fontSize: '11px',
+              fontSize: '12px',
             }}
           >
             {POPOVER_COPY.trackEmpty}
@@ -1021,7 +1021,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            fontSize: '11px',
+            fontSize: '12px',
             color: 'rgba(245, 246, 250, 0.56)',
           }}
         >
@@ -1044,7 +1044,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
               border: 'none',
               backgroundColor: 'transparent',
               color: 'rgba(245, 246, 250, 0.64)',
-              fontSize: '11px',
+              fontSize: '12px',
               cursor: 'pointer',
               padding: '0px',
             }}
@@ -1111,7 +1111,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                       ? '#FDE68A'
                       : '#F5F6FA'
                     : 'rgba(245, 246, 250, 0.62)',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: active ? 600 : 400,
                   cursor: 'pointer',
                   padding: '0 2px',
@@ -1187,7 +1187,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                         ? 'rgba(245, 196, 94, 0.14)'
                         : 'rgba(255, 255, 255, 0.04)',
                       color: activeTheme ? '#F8FAFC' : 'rgba(245, 246, 250, 0.68)',
-                      fontSize: '10.5px',
+                      fontSize: '12px',
                       fontWeight: activeTheme ? 600 : 400,
                       cursor: 'pointer',
                       whiteSpace: 'nowrap',
@@ -1215,7 +1215,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '8px',
-                fontSize: '11px',
+                fontSize: '12px',
                 color: 'rgba(245, 246, 250, 0.68)',
               }}
             >
@@ -1265,7 +1265,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                           ? 'rgba(255, 255, 255, 0.16)'
                           : 'transparent',
                         color: activeFont ? '#F8FAFC' : 'rgba(245, 246, 250, 0.6)',
-                        fontSize: '11px',
+                        fontSize: '12px',
                         fontWeight: activeFont ? 600 : 400,
                         cursor: 'pointer',
                       }}
@@ -1304,7 +1304,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
             style={{
               width: '34px',
               textAlign: 'right',
-              fontSize: '11px',
+              fontSize: '12px',
               color: 'rgba(245, 246, 250, 0.56)',
               fontVariantNumeric: 'tabular-nums',
             }}
@@ -1346,7 +1346,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
               style={{
                 width: '34px',
                 textAlign: 'right',
-                fontSize: '11px',
+                fontSize: '12px',
                 color: 'rgba(245, 246, 250, 0.56)',
                 fontVariantNumeric: 'tabular-nums',
               }}
@@ -1394,7 +1394,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                 border: 'none',
                 backgroundColor: 'rgba(255, 255, 255, 0.06)',
                 color: '#F5F6FA',
-                fontSize: '11px',
+                fontSize: '12px',
                 cursor: 'pointer',
               }}
             >
@@ -1413,12 +1413,12 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                 borderRadius: '5px',
                 border: 'none',
                 backgroundColor:
-                  (display.offsetMs || 0) !== 0 ? 'rgba(129, 140, 248, 0.18)' : 'transparent',
+                  (display.offsetMs || 0) !== 0 ? 'rgba(52, 211, 153, 0.18)' : 'transparent',
                 color:
-                  (display.offsetMs || 0) !== 0 ? '#C7D2FE' : 'rgba(245, 246, 250, 0.68)',
+                  (display.offsetMs || 0) !== 0 ? '#A7F3D0' : 'rgba(245, 246, 250, 0.68)',
                 fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
                 fontVariantNumeric: 'tabular-nums',
-                fontSize: '11px',
+                fontSize: '12px',
                 cursor: 'pointer',
               }}
             >
@@ -1440,7 +1440,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                 border: 'none',
                 backgroundColor: 'rgba(255, 255, 255, 0.06)',
                 color: '#F5F6FA',
-                fontSize: '11px',
+                fontSize: '12px',
                 cursor: 'pointer',
               }}
             >
@@ -1576,7 +1576,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
                 border: '1px solid rgba(255, 255, 255, 0.08)',
                 backgroundColor: 'rgba(255, 255, 255, 0.05)',
                 color: '#F5F6FA',
-                fontSize: '11px',
+                fontSize: '12px',
                 cursor: 'pointer',
               }}
             >
@@ -1614,7 +1614,7 @@ export function QuickPopover(props: QuickPopoverProps): React.ReactElement | nul
             borderRadius: '8px',
             border: '1px solid rgba(255, 255, 255, 0.12)',
             backgroundColor: sidebarOpen
-              ? 'rgba(129, 140, 248, 0.18)'
+              ? 'rgba(52, 211, 153, 0.18)'
               : 'rgba(255, 255, 255, 0.06)',
             color: '#F5F6FA',
             fontSize: '12px',

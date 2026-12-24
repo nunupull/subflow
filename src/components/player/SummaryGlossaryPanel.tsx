@@ -257,8 +257,8 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
           style={{
             padding: '12px',
             borderRadius: '10px',
-            backgroundColor: 'rgba(129, 140, 248, 0.08)',
-            border: '1px solid rgba(129, 140, 248, 0.2)',
+            backgroundColor: 'rgba(52, 211, 153, 0.08)',
+            border: '1px solid rgba(52, 211, 153, 0.2)',
             display: 'flex',
             flexDirection: 'column',
             gap: '8px',
@@ -276,7 +276,7 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
               padding: '0 12px',
               borderRadius: '7px',
               border: 'none',
-              backgroundColor: '#6366F1',
+              backgroundColor: '#059669',
               color: '#FFFFFF',
               fontSize: '12px',
               fontWeight: 500,
@@ -309,7 +309,7 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Compass size={14} style={{ color: '#818CF8', flexShrink: 0 }} />
+            <Compass size={14} style={{ color: '#34D399', flexShrink: 0 }} />
             <span style={{ fontSize: '13px', fontWeight: 600, color: '#F5F6FA' }}>
               {copy.summarySectionTitle}
             </span>
@@ -321,10 +321,10 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
                 borderRadius: '9999px',
                 backgroundColor:
                   summary.generatedBy === 'llm'
-                    ? 'rgba(129, 140, 248, 0.16)'
+                    ? 'rgba(52, 211, 153, 0.16)'
                     : 'rgba(255, 255, 255, 0.08)',
-                color: summary.generatedBy === 'llm' ? '#C7D2FE' : 'rgba(245, 246, 250, 0.68)',
-                fontSize: '11px',
+                color: summary.generatedBy === 'llm' ? '#A7F3D0' : 'rgba(245, 246, 250, 0.68)',
+                fontSize: '12px',
               }}
             >
               {summary.generatedBy === 'llm' ? copy.llmBadge : copy.ruleBadge}
@@ -345,7 +345,7 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
             border: summary
               ? '1px solid rgba(255, 255, 255, 0.12)'
               : 'none',
-            backgroundColor: summary ? 'rgba(255, 255, 255, 0.06)' : '#6366F1',
+            backgroundColor: summary ? 'rgba(255, 255, 255, 0.06)' : '#059669',
             color: '#FFFFFF',
             fontSize: '12px',
             fontWeight: 500,
@@ -374,7 +374,7 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
         </button>
 
         {summaryError && (
-          <div style={{ fontSize: '11px', color: '#FCA5A5', lineHeight: '16px' }}>
+          <div style={{ fontSize: '12px', color: '#FCA5A5', lineHeight: '16px' }}>
             {summaryError}
           </div>
         )}
@@ -390,7 +390,7 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
               padding: '6px 0',
             }}
           >
-            <Loader2 size={13} className="sf-spin" style={{ color: '#818CF8' }} />
+            <Loader2 size={13} className="sf-spin" style={{ color: '#34D399' }} />
             <span>正在读取导读缓存…</span>
           </div>
         ) : summary ? (
@@ -400,7 +400,7 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
               <div data-testid="sf-summary-tldr">
                 <div
                   style={{
-                    fontSize: '11px',
+                    fontSize: '12px',
                     fontWeight: 500,
                     color: 'rgba(245, 246, 250, 0.54)',
                     marginBottom: '6px',
@@ -435,7 +435,7 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
                           width: '5px',
                           height: '5px',
                           borderRadius: '9999px',
-                          backgroundColor: '#818CF8',
+                          backgroundColor: '#34D399',
                           marginTop: '7px',
                           flexShrink: 0,
                         }}
@@ -452,7 +452,7 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
               <div data-testid="sf-summary-keywords">
                 <div
                   style={{
-                    fontSize: '11px',
+                    fontSize: '12px',
                     fontWeight: 500,
                     color: 'rgba(245, 246, 250, 0.54)',
                     marginBottom: '6px',
@@ -467,10 +467,10 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
                       style={{
                         padding: '2px 8px',
                         borderRadius: '9999px',
-                        backgroundColor: 'rgba(129, 140, 248, 0.12)',
-                        border: '1px solid rgba(129, 140, 248, 0.22)',
-                        color: '#C7D2FE',
-                        fontSize: '11px',
+                        backgroundColor: 'rgba(52, 211, 153, 0.12)',
+                        border: '1px solid rgba(52, 211, 153, 0.22)',
+                        color: '#A7F3D0',
+                        fontSize: '12px',
                         lineHeight: '16px',
                       }}
                     >
@@ -486,7 +486,7 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
               <div data-testid="sf-summary-chapters">
                 <div
                   style={{
-                    fontSize: '11px',
+                    fontSize: '12px',
                     fontWeight: 500,
                     color: 'rgba(245, 246, 250, 0.54)',
                     marginBottom: '6px',
@@ -524,12 +524,12 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
                           style={{
                             padding: '1px 6px',
                             borderRadius: '5px',
-                            backgroundColor: 'rgba(129, 140, 248, 0.18)',
-                            color: '#A5B4FC',
+                            backgroundColor: 'rgba(52, 211, 153, 0.18)',
+                            color: '#6EE7B7',
                             fontFamily:
                               '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
                             fontVariantNumeric: 'tabular-nums',
-                            fontSize: '11px',
+                            fontSize: '12px',
                             lineHeight: '16px',
                             flexShrink: 0,
                           }}
@@ -550,7 +550,7 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
                       {chapter.summary && (
                         <div
                           style={{
-                            fontSize: '11px',
+                            fontSize: '12px',
                             lineHeight: '16px',
                             color: 'rgba(245, 246, 250, 0.66)',
                           }}
@@ -592,14 +592,14 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <BookOpen size={14} style={{ color: '#818CF8', flexShrink: 0 }} />
+            <BookOpen size={14} style={{ color: '#34D399', flexShrink: 0 }} />
             <span style={{ fontSize: '13px', fontWeight: 600, color: '#F5F6FA' }}>
               {copy.glossarySectionTitle}
             </span>
             {entries.length > 0 && (
               <span
                 style={{
-                  fontSize: '11px',
+                  fontSize: '12px',
                   color: 'rgba(245, 246, 250, 0.48)',
                   fontVariantNumeric: 'tabular-nums',
                 }}
@@ -635,9 +635,9 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
             }}
           >
             {extractingGlossary ? (
-              <Loader2 size={12} className="sf-spin" style={{ color: '#818CF8' }} />
+              <Loader2 size={12} className="sf-spin" style={{ color: '#34D399' }} />
             ) : (
-              <Wand2 size={12} style={{ color: '#A5B4FC' }} />
+              <Wand2 size={12} style={{ color: '#6EE7B7' }} />
             )}
             <span>{extractingGlossary ? copy.extractingBtn : copy.extractBtn}</span>
           </button>
@@ -655,7 +655,7 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
               border: glossarySavedFlash
                 ? '1px solid rgba(52, 211, 153, 0.4)'
                 : 'none',
-              backgroundColor: glossarySavedFlash ? 'rgba(52, 211, 153, 0.16)' : '#6366F1',
+              backgroundColor: glossarySavedFlash ? 'rgba(52, 211, 153, 0.16)' : '#059669',
               color: glossarySavedFlash ? '#34D399' : '#FFFFFF',
               fontSize: '12px',
               fontWeight: 500,
@@ -785,7 +785,7 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
                     outline: 'none',
                   }}
                 />
-                <span style={{ color: 'rgba(245, 246, 250, 0.36)', fontSize: '11px' }}>→</span>
+                <span style={{ color: 'rgba(245, 246, 250, 0.36)', fontSize: '12px' }}>→</span>
                 <input
                   type="text"
                   data-testid={`sf-glossary-target-${idx}`}
@@ -848,9 +848,9 @@ export function SummaryGlossaryPanel(props: SummaryGlossaryPanelProps): React.Re
               height: '30px',
               padding: '0 10px',
               borderRadius: '8px',
-              border: '1px solid rgba(129, 140, 248, 0.3)',
-              backgroundColor: 'rgba(129, 140, 248, 0.12)',
-              color: '#C7D2FE',
+              border: '1px solid rgba(52, 211, 153, 0.3)',
+              backgroundColor: 'rgba(52, 211, 153, 0.12)',
+              color: '#A7F3D0',
               fontSize: '12px',
               fontWeight: 500,
               display: 'inline-flex',

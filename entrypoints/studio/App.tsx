@@ -23,6 +23,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { isBackgroundToClientMessage } from '@/shared/messages';
+import { BrandLogo } from '@/components/BrandLogo';
 import type {
   BilingualDisplayMode,
   DeepPartial,
@@ -569,7 +570,7 @@ export function StudioApp() {
         if (controller.signal.aborted) return;
         setVideoKey(localVideoKey);
 
-        // 2. 尝试 <50ms 秒开命中 IndexedDB 本地缓存（0 ASR / 0 LLM 请求）
+        // 2. 尝试 <50ms 即刻命中 IndexedDB 本地缓存（0 ASR / 0 LLM 请求）
         if (settings.cache.enabled && !forceRegenerate) {
           const cacheListRes = await sendRuntimeMessage({
             type: 'LIST_CACHE',
@@ -633,8 +634,8 @@ export function StudioApp() {
                 if (glosRes.ok) setGlossary(glosRes.data);
                 setCachedHit(true);
                 setPhase('ready');
-                setStatusMessage(`已命中本地缓存秒开（${cuesRes.data.cues.length} 条双语字幕）`);
-                notify('命中本地 IndexedDB 缓存，零 API 消耗秒开', 'success');
+                setStatusMessage(`已命中本地缓存即刻恢复（${cuesRes.data.cues.length} 条双语字幕）`);
+                notify('命中本地 IndexedDB 缓存，零 API 消耗即刻加载', 'success');
 
                 // 若是纯音频文件，后台静默计算一次波形峰值供画布展示，不阻塞字幕就绪
                 if (kind === 'audio') {
@@ -1307,13 +1308,7 @@ export function StudioApp() {
         }}
       >
         <div className="flex items-center gap-[10px] min-w-0">
-          <img
-            src="/icon/32.png"
-            alt={APP_NAME}
-            width={28}
-            height={28}
-            className="w-[28px] h-[28px] rounded-[7px] shrink-0"
-          />
+          <BrandLogo size={28} />
           <div className="flex items-center gap-[8px] flex-wrap min-w-0">
             <span className="text-[15px] font-semibold whitespace-nowrap">
               SubFlow 本地视频工作台
@@ -1342,7 +1337,7 @@ export function StudioApp() {
                     ? isSandboxDemo
                       ? '免 Key 交互沙盒'
                       : cachedHit
-                        ? '已缓存秒开'
+                        ? '已缓存直出'
                         : '全片已就绪'
                     : `处理中 ${pipelineProgressPct}%`}
             </StatusBadge>
@@ -1368,9 +1363,9 @@ export function StudioApp() {
             style={
               isSandboxDemo
                 ? {
-                    borderColor: 'rgba(129, 140, 248, 0.45)',
+                    borderColor: 'rgba(52, 211, 153, 0.45)',
                     backgroundColor: 'var(--sf-accent-soft)',
-                    color: '#e0e7ff',
+                    color: '#d1fae5',
                   }
                 : undefined
             }
@@ -1437,7 +1432,7 @@ export function StudioApp() {
                 ? '1px solid var(--sf-accent)'
                 : '1px solid var(--sf-border)',
               boxShadow: dragActive
-                ? '0 0 0 3px rgba(129, 140, 248, 0.22)'
+                ? '0 0 0 3px rgba(52, 211, 153, 0.22)'
                 : 'var(--sf-shadow-card)',
             }}
           >
@@ -1488,7 +1483,7 @@ export function StudioApp() {
                     className="w-[52px] h-[52px] rounded-[14px] flex items-center justify-center"
                     style={{
                       backgroundColor: 'var(--sf-accent-soft)',
-                      border: '1px solid rgba(129, 140, 248, 0.32)',
+                      border: '1px solid rgba(52, 211, 153, 0.32)',
                       color: 'var(--sf-accent)',
                     }}
                   >
@@ -1530,7 +1525,7 @@ export function StudioApp() {
                   </div>
 
                   <div
-                    className="flex items-center gap-[14px] flex-wrap justify-center text-[11px] pt-[4px]"
+                    className="flex items-center gap-[14px] flex-wrap justify-center text-[12px] pt-[4px]"
                     style={{ color: 'var(--sf-text-3)' }}
                   >
                     <span className="inline-flex items-center gap-[4px]">
@@ -1689,9 +1684,9 @@ export function StudioApp() {
                     style={
                       loopCue
                         ? {
-                            borderColor: 'rgba(129, 140, 248, 0.5)',
+                            borderColor: 'rgba(52, 211, 153, 0.5)',
                             backgroundColor: 'var(--sf-accent-soft)',
-                            color: '#e0e7ff',
+                            color: '#d1fae5',
                           }
                         : undefined
                     }
@@ -1796,7 +1791,7 @@ export function StudioApp() {
                 </span>
               </div>
 
-              <div className="flex items-center gap-[10px] text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+              <div className="flex items-center gap-[10px] text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                 {skippedSilenceMs >= 1000 && (
                   <span>VAD 已跳过 {(skippedSilenceMs / 1000).toFixed(1)}s 静音</span>
                 )}
@@ -1912,13 +1907,13 @@ export function StudioApp() {
               toast.tone === 'error'
                 ? '1px solid rgba(248, 113, 113, 0.42)'
                 : toast.tone === 'info'
-                  ? '1px solid rgba(129, 140, 248, 0.36)'
+                  ? '1px solid rgba(52, 211, 153, 0.36)'
                   : '1px solid rgba(52, 211, 153, 0.38)',
             color:
               toast.tone === 'error'
                 ? '#fca5a5'
                 : toast.tone === 'info'
-                  ? '#e0e7ff'
+                  ? '#d1fae5'
                   : '#a7f3d0',
             boxShadow: 'var(--sf-shadow-float)',
           }}

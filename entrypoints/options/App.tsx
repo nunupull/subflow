@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { isBackgroundToClientMessage } from '@/shared/messages';
+import { BrandLogo } from '@/components/BrandLogo';
 import type { DeepPartial, ExtensionSettings } from '@/shared/types';
 import { APP_NAME, createDefaultSettings } from '@/shared/constants';
 import {
@@ -277,13 +278,7 @@ export function OptionsApp() {
         {/* Fixed Left Navigation (220px) */}
         <aside className="w-full md:w-[220px] md:shrink-0 md:sticky md:top-[24px] flex flex-col gap-[16px]">
           <div className="flex items-center gap-[10px] px-[6px]">
-            <img
-              src="/icon/32.png"
-              alt={APP_NAME}
-              width={30}
-              height={30}
-              className="w-[30px] h-[30px] rounded-[8px] shrink-0"
-            />
+            <BrandLogo size={30} />
             <div className="min-w-0">
               <div
                 className="text-[14px] font-semibold leading-[18px] truncate"
@@ -291,7 +286,7 @@ export function OptionsApp() {
               >
                 {APP_NAME}
               </div>
-              <div className="text-[11px] leading-[15px]" style={{ color: 'var(--sf-text-3)' }}>
+              <div className="text-[12px] leading-[15px]" style={{ color: 'var(--sf-text-3)' }}>
                 偏好设置 · BYOK
               </div>
             </div>
@@ -315,7 +310,7 @@ export function OptionsApp() {
                   style={{
                     backgroundColor: active ? 'var(--sf-accent-soft)' : 'transparent',
                     border: active
-                      ? '1px solid rgba(129, 140, 248, 0.32)'
+                      ? '1px solid rgba(52, 211, 153, 0.32)'
                       : '1px solid transparent',
                     color: active ? 'var(--sf-text-1)' : 'var(--sf-text-2)',
                   }}
@@ -338,7 +333,7 @@ export function OptionsApp() {
               border: '1px solid var(--sf-border-subtle)',
             }}
           >
-            <span className="text-[11px] font-medium" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px] font-medium" style={{ color: 'var(--sf-text-3)' }}>
               当前引擎状态
             </span>
             <div className="flex items-center justify-between gap-[6px] text-[12px]">
@@ -352,7 +347,7 @@ export function OptionsApp() {
                 </span>
               </span>
               <span
-                className="text-[11px] truncate max-w-[120px]"
+                className="text-[12px] truncate max-w-[120px]"
                 style={{ color: llmReady ? 'var(--sf-text-1)' : 'var(--sf-warn)' }}
                 title={activeLlm?.name}
               >
@@ -370,7 +365,7 @@ export function OptionsApp() {
                 </span>
               </span>
               <span
-                className="text-[11px] truncate max-w-[120px]"
+                className="text-[12px] truncate max-w-[120px]"
                 style={{ color: asrReady ? 'var(--sf-text-1)' : 'var(--sf-text-3)' }}
                 title={activeAsr?.name}
               >
@@ -388,7 +383,7 @@ export function OptionsApp() {
                     伴生服务
                   </span>
                 </span>
-                <span className="text-[11px]" style={{ color: 'var(--sf-text-1)' }}>
+                <span className="text-[12px]" style={{ color: 'var(--sf-text-1)' }}>
                   已开启
                 </span>
               </div>
@@ -398,10 +393,10 @@ export function OptionsApp() {
           <button
             type="button"
             onClick={() => void openStudioTab(false)}
-            className="hidden md:flex items-center gap-[9px] px-[12px] py-[10px] rounded-[12px] text-left cursor-pointer transition-colors hover:border-indigo-400/45"
+            className="hidden md:flex items-center gap-[9px] px-[12px] py-[10px] rounded-[12px] text-left cursor-pointer transition-colors hover:border-emerald-400/45"
             style={{
               backgroundColor: 'var(--sf-surface-1)',
-              border: '1px solid rgba(129, 140, 248, 0.25)',
+              border: '1px solid rgba(52, 211, 153, 0.25)',
             }}
           >
             <Clapperboard className="w-[15px] h-[15px] shrink-0" style={{ color: 'var(--sf-accent)' }} />
@@ -409,14 +404,14 @@ export function OptionsApp() {
               <div className="text-[12px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
                 本地视频工作台
               </div>
-              <div className="text-[10px] truncate" style={{ color: 'var(--sf-text-3)' }}>
+              <div className="text-[12px] truncate" style={{ color: 'var(--sf-text-3)' }}>
                 拖入音视频全片双语生成
               </div>
             </div>
           </button>
 
           <div
-            className="hidden md:block px-[6px] text-[11px]"
+            className="hidden md:block px-[6px] text-[12px]"
             style={{ color: 'var(--sf-text-3)' }}
           >
             v
@@ -546,13 +541,13 @@ export function OptionsApp() {
               toast.tone === 'error'
                 ? '1px solid rgba(248, 113, 113, 0.42)'
                 : toast.tone === 'info'
-                  ? '1px solid rgba(129, 140, 248, 0.36)'
+                  ? '1px solid rgba(52, 211, 153, 0.36)'
                   : '1px solid rgba(52, 211, 153, 0.38)',
             color:
               toast.tone === 'error'
                 ? '#fca5a5'
                 : toast.tone === 'info'
-                  ? '#e0e7ff'
+                  ? '#d1fae5'
                   : '#a7f3d0',
             boxShadow: 'var(--sf-shadow-float)',
           }}

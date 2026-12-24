@@ -104,7 +104,7 @@ function highlightSafeText(text: string, query: string): ReactNode {
       <mark
         key={idx}
         className="px-[2px] rounded-[3px]"
-        style={{ backgroundColor: 'rgba(129, 140, 248, 0.36)', color: '#ffffff' }}
+        style={{ backgroundColor: 'rgba(52, 211, 153, 0.36)', color: '#ffffff' }}
       >
         {part}
       </mark>
@@ -379,7 +379,7 @@ export function StudioWorkPanel({
             <select
               data-testid="sf-studio-source-lang"
               aria-label="源语言"
-              className="sf-select h-[28px] text-[11.5px] py-0 pl-[8px] pr-[22px]"
+              className="sf-select h-[28px] text-[12px] py-0 pl-[8px] pr-[22px]"
               value={normalizedSourceLang}
               onChange={(e) =>
                 handleUpdateStudioSettings({ translation: { sourceLang: e.target.value } })
@@ -398,7 +398,7 @@ export function StudioWorkPanel({
             <select
               data-testid="sf-studio-target-lang"
               aria-label="目标语言"
-              className="sf-select h-[28px] text-[11.5px] py-0 pl-[8px] pr-[22px]"
+              className="sf-select h-[28px] text-[12px] py-0 pl-[8px] pr-[22px]"
               value={normalizedTargetLang}
               onChange={(e) =>
                 handleUpdateStudioSettings({ translation: { targetLang: e.target.value } })
@@ -416,11 +416,11 @@ export function StudioWorkPanel({
             type="button"
             data-testid="sf-studio-refine-toggle-drawer"
             onClick={() => setRefineDrawerOpen((prev) => !prev)}
-            className="h-[28px] px-[8px] rounded-[8px] inline-flex items-center gap-[5px] text-[11.5px] font-medium cursor-pointer shrink-0"
+            className="h-[28px] px-[8px] rounded-[8px] inline-flex items-center gap-[5px] text-[12px] font-medium cursor-pointer shrink-0"
             style={{
-              backgroundColor: '#202024',
+              backgroundColor: '#191C22',
               border: refineDrawerOpen
-                ? '1px solid rgba(129, 140, 248, 0.45)'
+                ? '1px solid rgba(52, 211, 153, 0.45)'
                 : '1px solid rgba(255, 255, 255, 0.1)',
               color: '#F4F4F6',
             }}
@@ -431,14 +431,14 @@ export function StudioWorkPanel({
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                height: '15px',
-                padding: '0 4px',
+                height: '18px',
+                padding: '0 5px',
                 borderRadius: '4px',
                 background: effectiveSettings.refine?.enabled
-                  ? 'linear-gradient(135deg, #A78BFA 0%, #60A5FA 100%)'
-                  : 'rgba(255, 255, 255, 0.14)',
-                color: '#FFFFFF',
-                fontSize: '10px',
+                  ? 'rgba(16, 185, 129, 0.20)'
+                  : 'rgba(255, 255, 255, 0.10)',
+                color: effectiveSettings.refine?.enabled ? '#6EE7B7' : '#94A3B8',
+                fontSize: '12px',
                 fontWeight: 700,
               }}
             >
@@ -529,9 +529,9 @@ export function StudioWorkPanel({
                         ? 'var(--sf-accent-soft)'
                         : 'rgba(255, 255, 255, 0.025)',
                       border: isLooping
-                        ? '1px solid rgba(129, 140, 248, 0.55)'
+                        ? '1px solid rgba(52, 211, 153, 0.55)'
                         : isActive
-                          ? '1px solid rgba(129, 140, 248, 0.32)'
+                          ? '1px solid rgba(52, 211, 153, 0.32)'
                           : '1px solid var(--sf-border-subtle)',
                       borderLeft: isActive
                         ? '3px solid var(--sf-accent)'
@@ -541,14 +541,14 @@ export function StudioWorkPanel({
                     <div className="flex items-center justify-between gap-[6px]">
                       <div className="flex items-center gap-[6px] min-w-0">
                         <span
-                          className="sf-mono text-[11px]"
-                          style={{ color: isActive ? '#c7d2fe' : 'var(--sf-text-3)' }}
+                          className="sf-mono text-[12px]"
+                          style={{ color: isActive ? '#A7F3D0' : 'var(--sf-text-3)' }}
                         >
                           {formatClock(cue.startMs)} – {formatClock(cue.endMs)}
                         </span>
                         {cue.speaker && (
                           <span
-                            className="px-[6px] py-[1px] rounded-[4px] text-[10px] font-medium truncate max-w-[90px]"
+                            className="px-[6px] py-[1px] rounded-[4px] text-[12px] font-medium truncate max-w-[90px]"
                             style={{
                               backgroundColor: 'rgba(255, 255, 255, 0.07)',
                               color: 'var(--sf-text-2)',
@@ -706,7 +706,7 @@ export function StudioWorkPanel({
         {activeTab === 'raw' && (
           <>
             <div
-              className="rounded-[8px] px-[10px] py-[7px] text-[11px] leading-[16px] shrink-0"
+              className="rounded-[8px] px-[10px] py-[7px] text-[12px] leading-[16px] shrink-0"
               style={{
                 backgroundColor: 'rgba(255, 255, 255, 0.04)',
                 border: '1px solid var(--sf-border-subtle)',
@@ -735,11 +735,11 @@ export function StudioWorkPanel({
                   }}
                 >
                   <div className="flex items-center justify-between gap-[8px]">
-                    <span className="sf-mono text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+                    <span className="sf-mono text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                       {formatClock(raw.startMs)} – {formatClock(raw.endMs)}
                     </span>
                     {raw.speaker && (
-                      <span className="text-[10px]" style={{ color: 'var(--sf-text-3)' }}>
+                      <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                         {raw.speaker}
                       </span>
                     )}
@@ -817,7 +817,7 @@ export function StudioWorkPanel({
 
                   {summary.chapters.length > 0 && (
                     <div className="flex flex-col gap-[6px] pt-[2px]">
-                      <span className="text-[11px] font-medium" style={{ color: 'var(--sf-text-3)' }}>
+                      <span className="text-[12px] font-medium" style={{ color: 'var(--sf-text-3)' }}>
                         章节时间轴（点击跳转）
                       </span>
                       {summary.chapters.map((ch, idx) => (
@@ -826,7 +826,7 @@ export function StudioWorkPanel({
                           type="button"
                           data-testid={`sf-studio-chapter-${idx}`}
                           onClick={() => onSeekMs(ch.startMs)}
-                          className="w-full text-left rounded-[8px] px-[10px] py-[8px] flex flex-col gap-[3px] cursor-pointer transition-colors hover:border-indigo-400/40"
+                          className="w-full text-left rounded-[8px] px-[10px] py-[8px] flex flex-col gap-[3px] cursor-pointer transition-colors hover:border-emerald-400/40"
                           style={{
                             backgroundColor: 'var(--sf-surface-2)',
                             border: '1px solid var(--sf-border-subtle)',
@@ -834,10 +834,10 @@ export function StudioWorkPanel({
                         >
                           <div className="flex items-center gap-[7px]">
                             <span
-                              className="sf-mono text-[11px] px-[6px] py-[1px] rounded-[4px] shrink-0"
+                              className="sf-mono text-[12px] px-[6px] py-[1px] rounded-[4px] shrink-0"
                               style={{
                                 backgroundColor: 'var(--sf-accent-soft)',
-                                color: '#c7d2fe',
+                                color: '#A7F3D0',
                               }}
                             >
                               {formatClock(ch.startMs)}
@@ -851,7 +851,7 @@ export function StudioWorkPanel({
                           </div>
                           {ch.summary && (
                             <span
-                              className="text-[11px] leading-[16px]"
+                              className="text-[12px] leading-[16px]"
                               style={{ color: 'var(--sf-text-3)' }}
                             >
                               {ch.summary}
@@ -964,7 +964,7 @@ export function StudioWorkPanel({
                           </span>
                         </div>
                         {entry.note && (
-                          <div className="text-[10px] truncate" style={{ color: 'var(--sf-text-3)' }}>
+                          <div className="text-[12px] truncate" style={{ color: 'var(--sf-text-3)' }}>
                             {entry.note}
                           </div>
                         )}
@@ -984,7 +984,7 @@ export function StudioWorkPanel({
                   ))}
                 </div>
               ) : (
-                <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+                <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                   点击字幕中的生词加入术语表，或使用上方「自动提取」一键扫描技术专名。
                 </span>
               )}
@@ -1001,7 +1001,7 @@ export function StudioWorkPanel({
           borderTop: '1px solid var(--sf-border-subtle)',
         }}
       >
-        <div className="flex items-center justify-between text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+        <div className="flex items-center justify-between text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
           <span className="inline-flex items-center gap-[5px] font-medium">
             <Download className="w-[12px] h-[12px]" />
             导出字幕与结构化笔记（6 格式）
@@ -1020,9 +1020,9 @@ export function StudioWorkPanel({
               style={
                 btn.featured
                   ? {
-                      borderColor: 'rgba(129, 140, 248, 0.36)',
-                      backgroundColor: 'rgba(129, 140, 248, 0.12)',
-                      color: '#e0e7ff',
+                      borderColor: 'rgba(52, 211, 153, 0.36)',
+                      backgroundColor: 'rgba(52, 211, 153, 0.12)',
+                      color: '#d1fae5',
                     }
                   : undefined
               }

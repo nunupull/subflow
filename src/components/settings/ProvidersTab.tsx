@@ -85,7 +85,7 @@ const ASR_META: Record<
       { label: 'Universal-2', tone: 'accent' },
       { label: '词级 + 说话人', tone: 'live' },
     ],
-    note: 'AssemblyAI Universal-2 旗舰识别模型，支持异步全片词级对齐、说话人分离与实时流式转写。',
+    note: 'AssemblyAI Universal-2 主力识别模型，支持异步全片词级对齐、说话人分离与实时流式转写。',
   },
   'groq-whisper-turbo': {
     badges: [
@@ -574,7 +574,7 @@ export function ProvidersTab({
                 style={{
                   backgroundColor: selected ? 'var(--sf-accent-soft)' : 'var(--sf-surface-2)',
                   border: selected
-                    ? '1px solid rgba(129, 140, 248, 0.55)'
+                    ? '1px solid rgba(52, 211, 153, 0.55)'
                     : '1px solid var(--sf-border-subtle)',
                 }}
               >
@@ -595,7 +595,7 @@ export function ProvidersTab({
                     />
                   ) : null}
                 </div>
-                <span className="text-[11px] truncate" style={{ color: 'var(--sf-text-3)' }}>
+                <span className="text-[12px] truncate" style={{ color: 'var(--sf-text-3)' }}>
                   {meta?.tag ??
                     (profile.kind === 'gemini'
                       ? 'Gemini 原生'
@@ -707,12 +707,12 @@ export function ProvidersTab({
                           updateLlmField('model', modelName);
                           void persistLlm({ ...llmDraftRef.current, model: modelName }, true);
                         }}
-                        className="px-[7px] py-[2px] rounded-[6px] text-[11px] sf-mono cursor-pointer transition-colors"
+                        className="px-[7px] py-[2px] rounded-[6px] text-[12px] sf-mono cursor-pointer transition-colors"
                         style={{
                           backgroundColor: active ? 'var(--sf-accent-soft)' : 'var(--sf-surface-2)',
-                          color: active ? '#c7d2fe' : 'var(--sf-text-3)',
+                          color: active ? '#A7F3D0' : 'var(--sf-text-3)',
                           border: active
-                            ? '1px solid rgba(129, 140, 248, 0.4)'
+                            ? '1px solid rgba(52, 211, 153, 0.4)'
                             : '1px solid var(--sf-border-subtle)',
                         }}
                       >
@@ -896,7 +896,7 @@ export function ProvidersTab({
               <Radio className="w-[13px] h-[13px]" style={{ color: 'var(--sf-live)' }} />
               实时流式首选（WebSocket）
             </span>
-            <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               已配置 {configuredStreamCount} / {streamAsrProfiles.length}
             </span>
           </div>
@@ -917,7 +917,7 @@ export function ProvidersTab({
                   style={{
                     backgroundColor: selected ? 'var(--sf-accent-soft)' : 'var(--sf-surface-2)',
                     border: selected
-                      ? '1px solid rgba(129, 140, 248, 0.55)'
+                      ? '1px solid rgba(52, 211, 153, 0.55)'
                       : '1px solid var(--sf-border-subtle)',
                   }}
                 >
@@ -958,7 +958,7 @@ export function ProvidersTab({
               <Waves className="w-[13px] h-[13px]" style={{ color: 'var(--sf-accent)' }} />
               分段 HTTP 首选（VAD 静音切片）
             </span>
-            <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               已配置 {configuredBatchCount} / {batchAsrProfiles.length}
             </span>
           </div>
@@ -979,7 +979,7 @@ export function ProvidersTab({
                   style={{
                     backgroundColor: selected ? 'var(--sf-accent-soft)' : 'var(--sf-surface-2)',
                     border: selected
-                      ? '1px solid rgba(129, 140, 248, 0.55)'
+                      ? '1px solid rgba(52, 211, 153, 0.55)'
                       : '1px solid var(--sf-border-subtle)',
                   }}
                 >
@@ -1007,7 +1007,7 @@ export function ProvidersTab({
                     </div>
                   )}
                   {meta?.note && (
-                    <p className="m-0 text-[11px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
+                    <p className="m-0 text-[12px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
                       {meta.note}
                     </p>
                   )}
@@ -1029,7 +1029,7 @@ export function ProvidersTab({
             <span className="text-[13px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
               正在编辑：{asrDraft.name}
             </span>
-            <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               {asrDraft.streaming ? 'WebSocket 实时流式' : 'HTTP 分段转写'} ·{' '}
               {asrDraft.wordTimestamps ? '支持词级时间戳' : '段级/VAD 粗对齐'}
             </span>
@@ -1096,12 +1096,12 @@ export function ProvidersTab({
                           updateAsrField('model', modelName);
                           void persistAsr({ ...asrDraftRef.current, model: modelName }, true);
                         }}
-                        className="px-[7px] py-[2px] rounded-[6px] text-[11px] sf-mono cursor-pointer transition-colors"
+                        className="px-[7px] py-[2px] rounded-[6px] text-[12px] sf-mono cursor-pointer transition-colors"
                         style={{
                           backgroundColor: active ? 'var(--sf-accent-soft)' : 'var(--sf-surface-2)',
-                          color: active ? '#c7d2fe' : 'var(--sf-text-3)',
+                          color: active ? '#A7F3D0' : 'var(--sf-text-3)',
                           border: active
-                            ? '1px solid rgba(129, 140, 248, 0.4)'
+                            ? '1px solid rgba(52, 211, 153, 0.4)'
                             : '1px solid var(--sf-border-subtle)',
                         }}
                       >
@@ -1221,7 +1221,7 @@ export function ProvidersTab({
               </div>
               <p className="m-0 mt-[3px] text-[12px] leading-[18px]" style={{ color: 'var(--sf-text-2)' }}>
                 当前版本已可纯浏览器零安装使用；若后续希望无字幕视频支持全片异步生成，可开启连接本地伴生服务（默认{' '}
-                <code className="sf-mono text-[11px]">http://127.0.0.1:8765</code>）。
+                <code className="sf-mono text-[12px]">http://127.0.0.1:8765</code>）。
               </p>
             </div>
           </button>
@@ -1352,7 +1352,7 @@ export function ProvidersTab({
             本地隐私与密钥安全说明
           </h3>
           <p className="m-0 text-[12px] leading-[18px]" style={{ color: 'var(--sf-text-2)' }}>
-            所有 API Key 仅存储在你本机的 <code className="sf-mono text-[11px]">chrome.storage.local</code>{' '}
+            所有 API Key 仅存储在你本机的 <code className="sf-mono text-[12px]">chrome.storage.local</code>{' '}
             中，<strong>绝不会</strong>上传到任何第三方中转服务器或暴露给视频网页脚本。所有模型与语音识别请求均由扩展后台直接发往你填写的服务商地址；字幕缓存仅保存在本地 IndexedDB，导出设置时默认脱敏不含密钥。
           </p>
         </div>

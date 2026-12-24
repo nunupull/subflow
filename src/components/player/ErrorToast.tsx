@@ -38,19 +38,19 @@ export function ErrorToast(props: ErrorToastProps): React.ReactElement | null {
       ? '#F87171'
       : entry?.severity === 'warning'
         ? '#FBBF24'
-        : '#818CF8';
+        : '#38BDF8';
   const severityBg =
     entry?.severity === 'error'
       ? 'rgba(248, 113, 113, 0.14)'
       : entry?.severity === 'warning'
         ? 'rgba(251, 191, 36, 0.14)'
-        : 'rgba(129, 140, 248, 0.14)';
+        : 'rgba(56, 189, 248, 0.14)';
   const severityBorder =
     entry?.severity === 'error'
       ? 'rgba(248, 113, 113, 0.34)'
       : entry?.severity === 'warning'
         ? 'rgba(251, 191, 36, 0.32)'
-        : 'rgba(129, 140, 248, 0.3)';
+        : 'rgba(56, 189, 248, 0.3)';
 
   return (
     <>
@@ -154,7 +154,7 @@ export function ErrorToast(props: ErrorToastProps): React.ReactElement | null {
                 padding: '5px 8px',
                 borderRadius: '6px',
                 backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                fontSize: '11px',
+                fontSize: '12px',
                 lineHeight: '15px',
                 color: 'rgba(245, 246, 250, 0.52)',
                 wordBreak: 'break-word',
@@ -182,7 +182,7 @@ export function ErrorToast(props: ErrorToastProps): React.ReactElement | null {
                 padding: '0 11px',
                 borderRadius: '7px',
                 border: 'none',
-                backgroundColor: '#6366F1',
+                backgroundColor: '#059669',
                 color: '#FFFFFF',
                 fontSize: '12px',
                 fontWeight: 500,
@@ -259,7 +259,7 @@ export function ErrorToast(props: ErrorToastProps): React.ReactElement | null {
           ) : notice.severity === 'error' ? (
             <AlertCircle size={14} style={{ color: '#F87171', flexShrink: 0 }} />
           ) : (
-            <Info size={14} style={{ color: '#818CF8', flexShrink: 0 }} />
+            <Info size={14} style={{ color: '#38BDF8', flexShrink: 0 }} />
           )}
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{notice.message}</span>
         </div>

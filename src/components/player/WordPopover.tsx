@@ -297,7 +297,7 @@ export function WordPopover(props: WordPopoverProps): React.ReactElement | null 
         backgroundColor: 'rgba(15, 16, 22, 0.96)',
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
-        border: '1px solid rgba(129, 140, 248, 0.28)',
+        border: '1px solid rgba(56, 189, 248, 0.28)',
         boxShadow: '0 14px 36px rgba(0, 0, 0, 0.56)',
         color: '#F5F6FA',
         fontSize: '12px',
@@ -334,8 +334,8 @@ export function WordPopover(props: WordPopoverProps): React.ReactElement | null 
             <span
               style={{
                 fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
-                fontSize: '11px',
-                color: '#A5B4FC',
+                fontSize: '12px',
+                color: '#7DD3FC',
               }}
             >
               {displayPhonetic.startsWith('/') ? displayPhonetic : `/${displayPhonetic}/`}
@@ -346,9 +346,9 @@ export function WordPopover(props: WordPopoverProps): React.ReactElement | null 
               style={{
                 padding: '1px 6px',
                 borderRadius: '9999px',
-                backgroundColor: 'rgba(129, 140, 248, 0.16)',
-                color: '#C7D2FE',
-                fontSize: '11px',
+                backgroundColor: 'rgba(56, 189, 248, 0.16)',
+                color: '#BAE6FD',
+                fontSize: '12px',
                 lineHeight: '15px',
               }}
             >
@@ -401,7 +401,7 @@ export function WordPopover(props: WordPopoverProps): React.ReactElement | null 
               fontSize: '12px',
             }}
           >
-            <Loader2 size={14} className="sf-spin" style={{ color: '#818CF8', flexShrink: 0 }} />
+            <Loader2 size={14} className="sf-spin" style={{ color: '#38BDF8', flexShrink: 0 }} />
             <span>{WORD_POPOVER_COPY.loading}</span>
           </div>
         ) : result ? (
@@ -410,8 +410,8 @@ export function WordPopover(props: WordPopoverProps): React.ReactElement | null 
               style={{
                 padding: '7px 9px',
                 borderRadius: '8px',
-                backgroundColor: 'rgba(129, 140, 248, 0.11)',
-                borderLeft: '2px solid #818CF8',
+                backgroundColor: 'rgba(56, 189, 248, 0.11)',
+                borderLeft: '2px solid #38BDF8',
               }}
             >
               <div
@@ -419,8 +419,8 @@ export function WordPopover(props: WordPopoverProps): React.ReactElement | null 
                   display: 'flex',
                   alignItems: 'center',
                   gap: '4px',
-                  fontSize: '11px',
-                  color: '#A5B4FC',
+                  fontSize: '12px',
+                  color: '#7DD3FC',
                   marginBottom: '2px',
                 }}
               >
@@ -434,7 +434,7 @@ export function WordPopover(props: WordPopoverProps): React.ReactElement | null 
 
             {result.generalMeaning && (
               <div>
-                <div style={{ fontSize: '11px', color: 'rgba(245, 246, 250, 0.48)', marginBottom: '2px' }}>
+                <div style={{ fontSize: '12px', color: 'rgba(245, 246, 250, 0.48)', marginBottom: '2px' }}>
                   {WORD_POPOVER_COPY.generalMeaningLabel}
                 </div>
                 <div style={{ fontSize: '12px', color: 'rgba(245, 246, 250, 0.78)', lineHeight: '17px' }}>
@@ -444,7 +444,7 @@ export function WordPopover(props: WordPopoverProps): React.ReactElement | null 
             )}
 
             {result.note && (
-              <div style={{ fontSize: '11px', color: 'rgba(245, 246, 250, 0.56)', lineHeight: '16px' }}>
+              <div style={{ fontSize: '12px', color: 'rgba(245, 246, 250, 0.56)', lineHeight: '16px' }}>
                 {result.note}
               </div>
             )}
@@ -484,10 +484,10 @@ export function WordPopover(props: WordPopoverProps): React.ReactElement | null 
             borderRadius: '7px',
             border: addedGlossary
               ? '1px solid rgba(52, 211, 153, 0.36)'
-              : '1px solid rgba(129, 140, 248, 0.36)',
+              : '1px solid rgba(56, 189, 248, 0.36)',
             backgroundColor: addedGlossary
               ? 'rgba(52, 211, 153, 0.14)'
-              : 'rgba(99, 102, 241, 0.88)',
+              : 'rgba(2, 132, 199, 0.88)',
             color: addedGlossary ? '#34D399' : '#FFFFFF',
             fontSize: '12px',
             fontWeight: 500,

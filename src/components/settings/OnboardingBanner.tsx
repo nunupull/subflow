@@ -44,10 +44,10 @@ export function OnboardingBanner({
       className="rounded-[14px] px-[16px] py-[13px] flex flex-col gap-[12px]"
       style={{
         background:
-          'linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(22, 24, 32, 0.95) 58%, rgba(16, 185, 129, 0.06) 100%)',
+          'linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(22, 24, 32, 0.95) 58%, rgba(16, 185, 129, 0.06) 100%)',
         border: settledLlmReady
           ? '1px solid var(--sf-border-subtle)'
-          : '1px solid rgba(129, 140, 248, 0.36)',
+          : '1px solid rgba(52, 211, 153, 0.36)',
       }}
     >
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-[10px] md:flex-nowrap">
@@ -82,7 +82,7 @@ export function OnboardingBanner({
             </div>
             {!expanded && (
               <p
-                className="m-0 mt-[1px] text-[11px] truncate"
+                className="m-0 mt-[1px] text-[12px] truncate"
                 style={{ color: 'var(--sf-text-3)' }}
                 title={
                   asrReady
@@ -143,7 +143,7 @@ export function OnboardingBanner({
               backgroundColor: 'rgba(14, 15, 20, 0.62)',
               border: settledLlmReady
                 ? '1px solid rgba(52, 211, 153, 0.32)'
-                : '1px solid rgba(129, 140, 248, 0.28)',
+                : '1px solid rgba(52, 211, 153, 0.28)',
             }}
           >
             <div className="flex flex-col gap-[4px]">
@@ -153,7 +153,7 @@ export function OnboardingBanner({
                   style={{ color: 'var(--sf-text-1)' }}
                 >
                   <Cpu className="w-[14px] h-[14px]" style={{ color: 'var(--sf-accent)' }} />
-                  ① 选择主力 LLM（必选）
+                  1. 选择主力 LLM（必选）
                 </span>
                 <StatusBadge tone={settledLlmReady ? 'live' : 'warn'} dot>
                   {settledLlmReady ? '已就绪' : '待填 Key'}
@@ -164,7 +164,7 @@ export function OnboardingBanner({
               </p>
             </div>
             <div className="flex items-center justify-between gap-[8px]">
-              <span className="text-[11px] truncate" style={{ color: 'var(--sf-text-3)' }}>
+              <span className="text-[12px] truncate" style={{ color: 'var(--sf-text-3)' }}>
                 当前选择：{llmName ?? 'DeepSeek'}
               </span>
               <button
@@ -194,7 +194,7 @@ export function OnboardingBanner({
                   style={{ color: 'var(--sf-text-1)' }}
                 >
                   <Mic className="w-[14px] h-[14px]" style={{ color: 'var(--sf-live)' }} />
-                  ② 配置无字幕语音识别（可选）
+                  2. 配置无字幕语音识别（可选）
                 </span>
                 <StatusBadge tone={asrReady ? 'live' : 'neutral'} dot>
                   {asrReady ? '已就绪' : '按需选配'}
@@ -205,7 +205,7 @@ export function OnboardingBanner({
               </p>
             </div>
             <div className="flex items-center justify-between gap-[8px]">
-              <span className="text-[11px] truncate" style={{ color: 'var(--sf-text-3)' }}>
+              <span className="text-[12px] truncate" style={{ color: 'var(--sf-text-3)' }}>
                 暂无密钥可点右上角「免 Key 互动演示」
               </span>
               <button

@@ -91,11 +91,11 @@ button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid #818cf8;
+  outline: 2px solid #34d399;
   outline-offset: 1px;
 }
 
-/* 动效：克制丝滑 */
+/* 动效：克制顺畅 */
 @keyframes sf-spin-kf {
   from {
     transform: rotate(0deg);
@@ -247,7 +247,7 @@ textarea:focus-visible,
   height: 14px;
   border-radius: 9999px;
   background: #ffffff;
-  border: 2px solid #818cf8;
+  border: 2px solid #10b981;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   cursor: pointer;
 }
@@ -257,7 +257,7 @@ textarea:focus-visible,
   height: 14px;
   border-radius: 9999px;
   background: #ffffff;
-  border: 2px solid #818cf8;
+  border: 2px solid #10b981;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   cursor: pointer;
 }

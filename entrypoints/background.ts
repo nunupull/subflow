@@ -168,7 +168,7 @@ export default defineBackground(() => {
       switch (mode) {
         case 'ready-auth':
           await chrome.action.setBadgeText({ tabId, text: '1' });
-          await chrome.action.setBadgeBackgroundColor({ tabId, color: '#6366F1' });
+          await chrome.action.setBadgeBackgroundColor({ tabId, color: '#10B981' });
           break;
         case 'live':
           await chrome.action.setBadgeText({ tabId, text: 'LIVE' });

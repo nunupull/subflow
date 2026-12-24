@@ -41,8 +41,8 @@ interface StyleTabProps {
   onNotify: (message: string, tone?: 'success' | 'error' | 'info') => void;
 }
 
-const PRIMARY_SWATCHES = ['#F8FAFC', '#FDE68A', '#E0E7FF', '#A7F3D0', '#F1F5F9'] as const;
-const SECONDARY_SWATCHES = ['#CBD5E1', '#94A3B8', '#F8FAFC', '#FDE68A', '#C7D2FE'] as const;
+const PRIMARY_SWATCHES = ['#F8FAFC', '#FDE68A', '#E0F2FE', '#A7F3D0', '#F1F5F9'] as const;
+const SECONDARY_SWATCHES = ['#CBD5E1', '#94A3B8', '#F8FAFC', '#FDE68A', '#7DD3FC'] as const;
 const BG_SWATCHES = ['#090B10', '#000000', '#111827', '#1E1B4B', '#18181B'] as const;
 
 const SAMPLES = {
@@ -164,7 +164,7 @@ function ColorPickerRow({
                 border: active
                   ? '2px solid var(--sf-accent)'
                   : '1px solid rgba(255, 255, 255, 0.28)',
-                boxShadow: active ? '0 0 0 2px rgba(129, 140, 248, 0.3)' : 'none',
+                boxShadow: active ? '0 0 0 2px rgba(52, 211, 153, 0.3)' : 'none',
               }}
             />
           );
@@ -316,11 +316,11 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
     >
       {speakerEnabled && (order === 'trans-top' || baseMode === 'translation-only') && (
         <span
-          className="inline-block mr-[6px] px-[6px] py-[1px] rounded-[9999px] text-[11px] font-medium align-middle"
+          className="inline-block mr-[6px] px-[6px] py-[1px] rounded-[9999px] text-[12px] font-medium align-middle"
           style={{
             backgroundColor: 'rgba(15, 23, 42, 0.72)',
             border: '1px solid rgba(255, 255, 255, 0.18)',
-            color: '#e0e7ff',
+            color: '#d1fae5',
             WebkitTextStroke: '0px transparent',
             textShadow: 'none',
           }}
@@ -357,7 +357,7 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
             data-karaoke-state={isCurrent ? 'active' : isPassed ? 'passed' : 'upcoming'}
             className={
               display.interactiveWordLookup
-                ? 'rounded-[3px] transition-colors hover:bg-indigo-400/25 cursor-pointer'
+                ? 'rounded-[3px] transition-colors hover:bg-emerald-400/25 cursor-pointer'
                 : undefined
             }
             style={
@@ -365,7 +365,7 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
                 color: isCurrent
                   ? isBlurayPreset
                     ? baseColor
-                    : '#c7d2fe'
+                    : '#A7F3D0'
                   : isPassed
                     ? isBlurayPreset
                       ? isOrigPrimary
@@ -473,11 +473,11 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
     >
       {speakerEnabled && (order === 'orig-top' || baseMode === 'original-only') && (
         <span
-          className="inline-block mr-[6px] px-[6px] py-[1px] rounded-[9999px] text-[11px] font-medium align-middle"
+          className="inline-block mr-[6px] px-[6px] py-[1px] rounded-[9999px] text-[12px] font-medium align-middle"
           style={{
             backgroundColor: 'rgba(15, 23, 42, 0.72)',
             border: '1px solid rgba(255, 255, 255, 0.18)',
-            color: '#e0e7ff',
+            color: '#d1fae5',
             WebkitTextStroke: '0px transparent',
             textShadow: 'none',
           }}
@@ -608,7 +608,7 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
                 className="absolute inset-0 pointer-events-none"
                 style={{
                   background:
-                    'radial-gradient(circle at 22% 28%, rgba(255,255,255,0.05) 0%, transparent 40%), radial-gradient(circle at 78% 24%, rgba(129,140,248,0.07) 0%, transparent 44%)',
+                    'radial-gradient(circle at 22% 28%, rgba(255,255,255,0.05) 0%, transparent 40%), radial-gradient(circle at 78% 24%, rgba(52, 211, 153,0.07) 0%, transparent 44%)',
                 }}
               />
               <div
@@ -725,7 +725,7 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
                     border: isBlurayPreset
                       ? 'none'
                       : applyDraftVisual && display.backgroundOpacity > 0.05
-                        ? '1px dashed rgba(129, 140, 248, 0.4)'
+                        ? '1px dashed rgba(52, 211, 153, 0.4)'
                         : '1px solid transparent',
                   }}
                 >
@@ -742,7 +742,7 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
                   )}
                   {applyDraftVisual && (
                     <div
-                      className="text-[10px] not-italic tracking-wide"
+                      className="text-[12px] not-italic tracking-wide"
                       style={{
                         color:
                           previewBg === 'bright'
@@ -776,7 +776,7 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
               <div className="flex items-center gap-[12px]">
                 <Play className="w-[13px] h-[13px] fill-current" />
                 <Volume2 className="w-[13px] h-[13px]" />
-                <span className="sf-mono text-[11px] text-white/60">04:18 / 12:40</span>
+                <span className="sf-mono text-[12px] text-white/60">04:18 / 12:40</span>
               </div>
               <div className="flex items-center gap-[12px]">
                 <Subtitles className="w-[14px] h-[14px]" style={{ color: 'var(--sf-accent)' }} />
@@ -867,7 +867,7 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
               <Sparkles className="w-[13px] h-[13px] shrink-0" style={{ color: '#F5C45E' }} />
               蓝光原盘特效（推荐）
             </span>
-            <span className="text-[11px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
               无黑框矢量外扩描边 + 光学景深阴影 + 经典压制组双语色，亮雪与暗夜皆通透锐利。
             </span>
           </button>
@@ -888,14 +888,14 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
             style={{
               backgroundColor: isCapsulePreset ? 'var(--sf-accent-soft)' : 'var(--sf-surface-2)',
               border: isCapsulePreset
-                ? '1px solid rgba(129, 140, 248, 0.55)'
+                ? '1px solid rgba(52, 211, 153, 0.55)'
                 : '1px solid var(--sf-border-subtle)',
             }}
           >
             <span className="text-[13px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
               沉浸胶囊
             </span>
-            <span className="text-[11px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
               双语共用 72% 深色圆角底框，任何画面亮度下都稳健易读。
             </span>
           </button>
@@ -915,14 +915,14 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
             style={{
               backgroundColor: isOutlinePreset ? 'var(--sf-accent-soft)' : 'var(--sf-surface-2)',
               border: isOutlinePreset
-                ? '1px solid rgba(129, 140, 248, 0.55)'
+                ? '1px solid rgba(52, 211, 153, 0.55)'
                 : '1px solid var(--sf-border-subtle)',
             }}
           >
             <span className="text-[13px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
               影院描边
             </span>
-            <span className="text-[11px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
               透明无底框配基础阴影描边，保留原始视频画面感。
             </span>
           </button>
@@ -942,14 +942,14 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
             style={{
               backgroundColor: isExternalBarPreset ? 'var(--sf-accent-soft)' : 'var(--sf-surface-2)',
               border: isExternalBarPreset
-                ? '1px solid rgba(129, 140, 248, 0.55)'
+                ? '1px solid rgba(52, 211, 153, 0.55)'
                 : '1px solid var(--sf-border-subtle)',
             }}
           >
             <span className="text-[13px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
               外置底栏（不遮硬字幕）
             </span>
-            <span className="text-[11px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
               独立沉稳底栏承载双语字幕，彻底解决原视频内嵌硬字幕叠字遮挡。
             </span>
           </button>
@@ -970,14 +970,14 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
             style={{
               backgroundColor: isSoftPreset ? 'var(--sf-accent-soft)' : 'var(--sf-surface-2)',
               border: isSoftPreset
-                ? '1px solid rgba(129, 140, 248, 0.55)'
+                ? '1px solid rgba(52, 211, 153, 0.55)'
                 : '1px solid var(--sf-border-subtle)',
             }}
           >
             <span className="text-[13px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
               柔雾轻底
             </span>
-            <span className="text-[11px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
               48% 通透半透明底框，兼顾轻盈观感与文字对比度。
             </span>
           </button>
@@ -998,7 +998,7 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
               <span className="text-[13px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
                 蓝光原盘经典双语配色
               </span>
-              <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+              <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                 点击任一主题即刻切换蓝光原盘光学渲染
               </span>
             </div>
@@ -1055,7 +1055,7 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
                       <span className="text-[12px] font-semibold truncate" style={{ color: 'var(--sf-text-1)' }}>
                         {item.title}
                       </span>
-                      <span className="text-[11px] truncate" style={{ color: 'var(--sf-text-3)' }}>
+                      <span className="text-[12px] truncate" style={{ color: 'var(--sf-text-3)' }}>
                         {item.desc}
                       </span>
                     </div>
@@ -1087,7 +1087,7 @@ export function StyleTab({ settings, onPatchSettings, onNotify }: StyleTabProps)
                 <span className="text-[13px] font-medium" style={{ color: 'var(--sf-text-1)' }}>
                   影院字型风格
                 </span>
-                <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+                <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                   现代清晰思源黑体 vs 纪录片/剧情片人文楷宋
                 </span>
               </div>

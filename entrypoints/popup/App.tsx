@@ -17,6 +17,7 @@ import {
   VideoOff,
 } from 'lucide-react';
 import { isBackgroundToClientMessage } from '@/shared/messages';
+import { BrandLogo } from '@/components/BrandLogo';
 import type {
   BilingualDisplayMode,
   DeepPartial,
@@ -420,7 +421,7 @@ export function PopupApp() {
         return (
           <div className="flex flex-col gap-[6px]">
             <div
-              className="rounded-[8px] px-[10px] py-[7px] text-[11px] leading-[16px]"
+              className="rounded-[8px] px-[10px] py-[7px] text-[12px] leading-[16px]"
               style={{
                 backgroundColor: 'var(--sf-warn-soft)',
                 color: '#fcd34d',
@@ -599,13 +600,7 @@ export function PopupApp() {
       {/* Top Bar */}
       <header className="flex items-center justify-between gap-[8px] shrink-0">
         <div className="flex items-center gap-[8px] min-w-0">
-          <img
-            src="/icon/32.png"
-            alt={APP_NAME}
-            width={24}
-            height={24}
-            className="w-[24px] h-[24px] rounded-[6px] shrink-0"
-          />
+          <BrandLogo size={24} />
           <span
             className="text-[14px] font-semibold whitespace-nowrap"
             style={{ color: 'var(--sf-text-1)' }}
@@ -661,7 +656,7 @@ export function PopupApp() {
           }}
         >
           <span
-            className="text-[11px] leading-[15px] min-w-0"
+            className="text-[12px] leading-[15px] min-w-0"
             style={{ color: !llmReady ? '#fcd34d' : 'var(--sf-text-2)' }}
           >
             {!llmReady && !asrReady
@@ -848,7 +843,7 @@ export function PopupApp() {
             <div className="text-[13px] font-medium" style={{ color: 'var(--sf-text-1)' }}>
               未检测到视频
             </div>
-            <p className="m-0 text-[11px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
+            <p className="m-0 text-[12px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
               {hostname
                 ? '打开含视频播放器的页面（如 YouTube / Bilibili）后即可一键生成双语字幕。'
                 : '当前为浏览器内置页，请切换至视频网页后使用。'}
@@ -878,7 +873,7 @@ export function PopupApp() {
                 })()}
               </div>
               {jobState.completedCues > 0 && (
-                <span className="sf-mono text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+                <span className="sf-mono text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                   {jobState.completedCues} 条
                 </span>
               )}
@@ -898,7 +893,7 @@ export function PopupApp() {
               >
                 {videoContext?.title || videoKey}
               </div>
-              <div className="text-[11px] leading-[15px]" style={{ color: 'var(--sf-text-3)' }}>
+              <div className="text-[12px] leading-[15px]" style={{ color: 'var(--sf-text-3)' }}>
                 {jobState.message || getSubtitleSourceLine(videoContext, jobState)}
               </div>
             </div>
@@ -922,7 +917,7 @@ export function PopupApp() {
                   )}
                 </div>
                 {progressPct !== null && (
-                  <div className="flex items-center justify-between text-[10px] sf-mono" style={{ color: 'var(--sf-text-3)' }}>
+                  <div className="flex items-center justify-between text-[12px] sf-mono" style={{ color: 'var(--sf-text-3)' }}>
                     <span>处理进度</span>
                     <span>{progressPct}%</span>
                   </div>
@@ -932,7 +927,7 @@ export function PopupApp() {
 
             {uiPhase === 'error' && jobState.error && (
               <div
-                className="rounded-[8px] px-[9px] py-[7px] flex items-start gap-[6px] text-[11px] leading-[16px]"
+                className="rounded-[8px] px-[9px] py-[7px] flex items-start gap-[6px] text-[12px] leading-[16px]"
                 style={{
                   backgroundColor: 'var(--sf-error-soft)',
                   color: '#fca5a5',
@@ -949,7 +944,7 @@ export function PopupApp() {
         )}
 
         {actionError && (
-          <div className="text-[11px] leading-[15px]" style={{ color: '#fca5a5' }}>
+          <div className="text-[12px] leading-[15px]" style={{ color: '#fca5a5' }}>
             {actionError}
           </div>
         )}
@@ -960,7 +955,7 @@ export function PopupApp() {
         className="rounded-[10px] p-[8px] flex items-center justify-between gap-[8px] shrink-0"
         style={{
           backgroundColor: 'var(--sf-surface-1)',
-          border: '1px solid rgba(129, 140, 248, 0.24)',
+          border: '1px solid rgba(52, 211, 153, 0.24)',
         }}
       >
         <button
@@ -971,7 +966,7 @@ export function PopupApp() {
           title="打开 SubFlow 本地视频与字幕工作台（支持 MP4 / MKV / MP3 / WAV / SRT）"
         >
           <span
-            className="w-[26px] h-[26px] rounded-[7px] inline-flex items-center justify-center shrink-0 transition-colors group-hover:bg-indigo-500/25"
+            className="w-[26px] h-[26px] rounded-[7px] inline-flex items-center justify-center shrink-0 transition-colors group-hover:bg-emerald-500/25"
             style={{
               backgroundColor: 'var(--sf-accent-soft)',
               color: 'var(--sf-accent)',
@@ -987,7 +982,7 @@ export function PopupApp() {
               本地视频工作台
             </span>
             <span
-              className="text-[10px] leading-[14px] whitespace-nowrap"
+              className="text-[12px] leading-[16px] whitespace-nowrap"
               style={{ color: 'var(--sf-text-3)' }}
             >
               拖入音视频全片双语生成
@@ -1013,7 +1008,7 @@ export function PopupApp() {
         className="sf-card-compact p-[12px] flex flex-col gap-[10px] shrink-0"
       >
         <div className="flex flex-col gap-[5px]">
-          <span className="text-[11px] font-medium" style={{ color: 'var(--sf-text-3)' }}>
+          <span className="text-[12px] font-medium" style={{ color: 'var(--sf-text-3)' }}>
             显示模式
           </span>
           <SegmentedControl
@@ -1066,7 +1061,7 @@ export function PopupApp() {
             <span className="text-[12px] font-medium" style={{ color: 'var(--sf-text-1)' }}>
               AI 智能断句
             </span>
-            <span className="text-[10px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               自动恢复标点与完整语义句
             </span>
           </div>
@@ -1091,7 +1086,7 @@ export function PopupApp() {
         }}
         title={`LLM：${activeLlm ? `${activeLlm.name} (${activeLlm.model || '未填模型'})` : '未选择'} ｜ ASR：${activeAsr ? `${activeAsr.name} (${activeAsr.model || '未填模型'})` : '未选择'}`}
       >
-        <div className="flex-1 flex items-center gap-x-[10px] gap-y-[4px] flex-wrap min-w-0 text-[11px]">
+        <div className="flex-1 flex items-center gap-x-[10px] gap-y-[4px] flex-wrap min-w-0 text-[12px]">
           <span
             className="inline-flex items-center gap-[5px] whitespace-nowrap"
             title={activeLlm ? `${activeLlm.name} · ${activeLlm.model}` : 'LLM 未配置'}
@@ -1118,11 +1113,11 @@ export function PopupApp() {
           </span>
         </div>
         <span
-          className="px-[6px] py-[1px] rounded-[5px] text-[10px] sf-mono shrink-0"
+          className="px-[6px] py-[1px] rounded-[5px] text-[12px] sf-mono shrink-0"
           style={{
-            backgroundColor: 'var(--sf-surface-2)',
-            color: 'var(--sf-text-2)',
-            border: '1px solid var(--sf-border-subtle)',
+            backgroundColor: 'var(--sf-timecode-soft)',
+            color: 'var(--sf-timecode)',
+            border: '1px solid rgba(56, 189, 248, 0.24)',
           }}
           title={`目标翻译语言：${settings.translation.targetLang}`}
         >
@@ -1136,7 +1131,7 @@ export function PopupApp() {
           type="button"
           data-testid="sf-popup-telemetry-summary"
           onClick={() => void openOptionsTab('cache')}
-          className="w-full rounded-[8px] px-[10px] py-[5px] flex items-center justify-between gap-[6px] text-[10px] sf-tabular cursor-pointer transition-colors hover:bg-white/5 shrink-0"
+          className="w-full rounded-[8px] px-[10px] py-[5px] flex items-center justify-between gap-[6px] text-[12px] sf-tabular cursor-pointer transition-colors hover:bg-white/5 shrink-0"
           style={{
             backgroundColor: 'rgba(255, 255, 255, 0.025)',
             border: '1px solid var(--sf-border-subtle)',
@@ -1152,7 +1147,7 @@ export function PopupApp() {
               {(telemetry.totalLlmInputTokens + telemetry.totalLlmOutputTokens).toLocaleString()}
             </strong>
           </span>
-          <span className="sf-mono" style={{ color: 'var(--sf-text-2)' }}>
+          <span className="sf-mono" style={{ color: 'var(--sf-timecode)' }}>
             ~{formatUsdCost(telemetry.estimatedCostUsd)}
           </span>
         </button>
@@ -1160,7 +1155,7 @@ export function PopupApp() {
 
       {/* Footer */}
       <footer
-        className="flex items-center justify-between gap-[8px] pt-[2px] text-[10px] shrink-0"
+        className="flex items-center justify-between gap-[8px] pt-[2px] text-[12px] shrink-0"
         style={{ color: 'var(--sf-text-3)' }}
       >
         <span
@@ -1174,7 +1169,7 @@ export function PopupApp() {
           type="button"
           data-testid="sf-popup-full-settings"
           onClick={() => void openOptionsTab('providers')}
-          className="inline-flex items-center gap-[3px] bg-transparent border-0 p-0 text-[11px] font-medium cursor-pointer shrink-0 hover:underline"
+          className="inline-flex items-center gap-[3px] bg-transparent border-0 p-0 text-[12px] font-medium cursor-pointer shrink-0 hover:underline"
           style={{ color: 'var(--sf-accent)' }}
         >
           完整设置

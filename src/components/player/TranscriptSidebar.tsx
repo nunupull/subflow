@@ -101,7 +101,7 @@ function renderHighlightedText(text: string, query: string): React.ReactNode {
       <mark
         key={`m-${keyCounter++}`}
         style={{
-          backgroundColor: 'rgba(129, 140, 248, 0.34)',
+          backgroundColor: 'rgba(52, 211, 153, 0.34)',
           color: '#FFFFFF',
           borderRadius: '3px',
           padding: '0 1px',
@@ -562,14 +562,14 @@ export function TranscriptSidebar(
             padding: '10px 14px',
             borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
             borderLeft: isCurrent
-              ? '2px solid #818CF8'
+              ? '2px solid #34D399'
               : isFocusedMatch
                 ? '2px solid rgba(251, 191, 36, 0.7)'
                 : '2px solid transparent',
             backgroundColor: isEditing
               ? 'rgba(26, 28, 38, 0.96)'
               : isCurrent
-                ? 'rgba(129, 140, 248, 0.14)'
+                ? 'rgba(52, 211, 153, 0.14)'
                 : isFocusedMatch
                   ? 'rgba(251, 191, 36, 0.08)'
                   : isHovered
@@ -593,8 +593,8 @@ export function TranscriptSidebar(
                   fontFamily:
                     '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
                   fontVariantNumeric: 'tabular-nums',
-                  fontSize: '11px',
-                  color: isCurrent ? '#A5B4FC' : 'rgba(245, 246, 250, 0.46)',
+                  fontSize: '12px',
+                  color: isCurrent ? '#6EE7B7' : 'rgba(245, 246, 250, 0.46)',
                 }}
               >
                 {formatTimestamp(cue.startMs)}
@@ -607,7 +607,7 @@ export function TranscriptSidebar(
                     borderRadius: '9999px',
                     backgroundColor: 'rgba(255, 255, 255, 0.07)',
                     color: 'rgba(245, 246, 250, 0.68)',
-                    fontSize: '10px',
+                    fontSize: '12px',
                     lineHeight: '15px',
                   }}
                 >
@@ -632,9 +632,9 @@ export function TranscriptSidebar(
                   borderRadius: '6px',
                   border: 'none',
                   backgroundColor: isEditing
-                    ? 'rgba(129, 140, 248, 0.24)'
+                    ? 'rgba(52, 211, 153, 0.24)'
                     : 'rgba(255, 255, 255, 0.07)',
-                  color: isEditing ? '#C7D2FE' : 'rgba(245, 246, 250, 0.72)',
+                  color: isEditing ? '#A7F3D0' : 'rgba(245, 246, 250, 0.72)',
                   cursor: 'pointer',
                   opacity: isHovered || isEditing ? 1 : 0.42,
                   padding: '0px',
@@ -702,7 +702,7 @@ export function TranscriptSidebar(
                     width: '100%',
                     padding: '6px 8px',
                     borderRadius: '7px',
-                    border: '1px solid rgba(129, 140, 248, 0.36)',
+                    border: '1px solid rgba(52, 211, 153, 0.36)',
                     backgroundColor: '#13151D',
                     color: '#F5F6FA',
                     fontSize: '12px',
@@ -751,7 +751,7 @@ export function TranscriptSidebar(
                     border: '1px solid rgba(255, 255, 255, 0.12)',
                     backgroundColor: 'rgba(255, 255, 255, 0.06)',
                     color: 'rgba(245, 246, 250, 0.78)',
-                    fontSize: '11px',
+                    fontSize: '12px',
                     cursor: 'pointer',
                   }}
                 >
@@ -767,9 +767,9 @@ export function TranscriptSidebar(
                     padding: '0 11px',
                     borderRadius: '6px',
                     border: 'none',
-                    backgroundColor: '#6366F1',
+                    backgroundColor: '#059669',
                     color: '#FFFFFF',
-                    fontSize: '11px',
+                    fontSize: '12px',
                     fontWeight: 500,
                     cursor: savingEdit ? 'not-allowed' : 'pointer',
                   }}
@@ -930,7 +930,7 @@ export function TranscriptSidebar(
                 height: '28px',
                 borderRadius: '6px',
                 border: 'none',
-                backgroundColor: tab === 'ai' ? 'rgba(129, 140, 248, 0.22)' : 'transparent',
+                backgroundColor: tab === 'ai' ? 'rgba(52, 211, 153, 0.22)' : 'transparent',
                 color: tab === 'ai' ? '#F5F6FA' : 'rgba(245, 246, 250, 0.6)',
                 fontSize: '12px',
                 fontWeight: tab === 'ai' ? 600 : 400,
@@ -938,7 +938,7 @@ export function TranscriptSidebar(
                 padding: '0 4px',
               }}
             >
-              <Sparkles size={11} style={{ color: tab === 'ai' ? '#A5B4FC' : 'currentColor', flexShrink: 0 }} />
+              <Sparkles size={11} style={{ color: tab === 'ai' ? '#6EE7B7' : 'currentColor', flexShrink: 0 }} />
               <span>{SIDEBAR_COPY.tabs.ai}</span>
             </button>
 
@@ -988,7 +988,7 @@ export function TranscriptSidebar(
                 height: '28px',
                 borderRadius: '6px',
                 border: 'none',
-                backgroundColor: tab === 'insights' ? 'rgba(129, 140, 248, 0.22)' : 'transparent',
+                backgroundColor: tab === 'insights' ? 'rgba(52, 211, 153, 0.22)' : 'transparent',
                 color: tab === 'insights' ? '#F5F6FA' : 'rgba(245, 246, 250, 0.6)',
                 fontSize: '12px',
                 fontWeight: tab === 'insights' ? 600 : 400,
@@ -998,7 +998,7 @@ export function TranscriptSidebar(
             >
               <BookOpen
                 size={11}
-                style={{ color: tab === 'insights' ? '#A5B4FC' : 'currentColor', flexShrink: 0 }}
+                style={{ color: tab === 'insights' ? '#6EE7B7' : 'currentColor', flexShrink: 0 }}
               />
               <span>{SIDEBAR_COPY.tabs.insights}</span>
             </button>
@@ -1019,10 +1019,10 @@ export function TranscriptSidebar(
               height: '30px',
               borderRadius: '8px',
               border: exportMenuOpen
-                ? '1px solid rgba(129, 140, 248, 0.45)'
+                ? '1px solid rgba(52, 211, 153, 0.45)'
                 : '1px solid rgba(255, 255, 255, 0.1)',
               backgroundColor: exportMenuOpen
-                ? 'rgba(129, 140, 248, 0.18)'
+                ? 'rgba(52, 211, 153, 0.18)'
                 : 'rgba(255, 255, 255, 0.05)',
               color: exportBaseKey ? 'rgba(245, 246, 250, 0.86)' : 'rgba(245, 246, 250, 0.3)',
               cursor: exportBaseKey ? 'pointer' : 'not-allowed',
@@ -1086,7 +1086,7 @@ export function TranscriptSidebar(
                   border: '1px solid rgba(255, 255, 255, 0.08)',
                   backgroundColor: 'rgba(255, 255, 255, 0.05)',
                   color: '#F5F6FA',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: fmt === 'ass' || fmt === 'md' ? 500 : 400,
                   cursor: 'pointer',
                 }}
@@ -1106,15 +1106,15 @@ export function TranscriptSidebar(
               justifyContent: 'space-between',
               padding: '5px 9px',
               borderRadius: '7px',
-              backgroundColor: 'rgba(129, 140, 248, 0.09)',
-              border: '1px solid rgba(129, 140, 248, 0.18)',
-              fontSize: '11px',
+              backgroundColor: 'rgba(52, 211, 153, 0.09)',
+              border: '1px solid rgba(52, 211, 153, 0.18)',
+              fontSize: '12px',
               color: 'rgba(245, 246, 250, 0.78)',
               fontVariantNumeric: 'tabular-nums',
             }}
           >
             <span>{formatCompareSummary(rawTrack.cueCount, aiTrack.cueCount)}</span>
-            <span style={{ color: '#A5B4FC' }}>
+            <span style={{ color: '#6EE7B7' }}>
               {aiTrack.segmentMode === 'llm' ? 'LLM 断句' : '规则断句'}
             </span>
           </div>
@@ -1165,7 +1165,7 @@ export function TranscriptSidebar(
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
                 <span
                   style={{
-                    fontSize: '11px',
+                    fontSize: '12px',
                     color:
                       matchIndices.length > 0
                         ? 'rgba(245, 246, 250, 0.62)'
@@ -1297,7 +1297,7 @@ export function TranscriptSidebar(
               >
                 {isLoading ? (
                   <>
-                    <Loader2 size={22} className="sf-spin" style={{ color: '#818CF8' }} />
+                    <Loader2 size={22} className="sf-spin" style={{ color: '#34D399' }} />
                     <div style={{ fontSize: '13px', fontWeight: 500, color: '#F5F6FA' }}>
                       {tab === 'raw' && loadingRaw
                         ? SIDEBAR_COPY.loadingTrack
@@ -1326,7 +1326,7 @@ export function TranscriptSidebar(
                         padding: '0 14px',
                         borderRadius: '8px',
                         border: 'none',
-                        backgroundColor: '#6366F1',
+                        backgroundColor: '#059669',
                         color: '#FFFFFF',
                         fontSize: '12px',
                         fontWeight: 500,
@@ -1338,7 +1338,7 @@ export function TranscriptSidebar(
                   </>
                 ) : (
                   <>
-                    <Sparkles size={20} style={{ color: 'rgba(129, 140, 248, 0.7)' }} />
+                    <Sparkles size={20} style={{ color: 'rgba(52, 211, 153, 0.7)' }} />
                     <div style={{ fontSize: '13px', fontWeight: 500, color: '#F5F6FA' }}>
                       {SIDEBAR_COPY.emptyTitle}
                     </div>
@@ -1354,7 +1354,7 @@ export function TranscriptSidebar(
                         padding: '0 14px',
                         borderRadius: '8px',
                         border: 'none',
-                        backgroundColor: '#6366F1',
+                        backgroundColor: '#059669',
                         color: '#FFFFFF',
                         fontSize: '12px',
                         fontWeight: 500,
@@ -1393,11 +1393,11 @@ export function TranscriptSidebar(
                   height: '30px',
                   padding: '0 12px',
                   borderRadius: '9999px',
-                  border: '1px solid rgba(129, 140, 248, 0.42)',
+                  border: '1px solid rgba(52, 211, 153, 0.42)',
                   backgroundColor: 'rgba(20, 22, 32, 0.94)',
                   backdropFilter: 'blur(12px)',
                   boxShadow: '0 6px 20px rgba(0, 0, 0, 0.48)',
-                  color: '#E0E7FF',
+                  color: '#d1fae5',
                   fontSize: '12px',
                   fontWeight: 500,
                   cursor: 'pointer',

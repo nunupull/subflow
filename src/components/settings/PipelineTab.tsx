@@ -111,7 +111,7 @@ function ShortcutRecorder({
           border: recording
             ? '1px solid var(--sf-accent)'
             : '1px solid var(--sf-border)',
-          color: recording ? '#c7d2fe' : 'var(--sf-text-1)',
+          color: recording ? '#A7F3D0' : 'var(--sf-text-1)',
           minWidth: '112px',
         }}
         title="点击后按下组合键（含 Alt/Ctrl/Shift），Esc 取消，Backspace 恢复默认"
@@ -344,7 +344,7 @@ export function PipelineTab({
                 activeBuiltinExpert?.description ??
                 '结合 URL 规则、标题频道特征与全片语义骨架双模自动识别视频题材（支持音乐歌词、编程技术、学术论文、影视口语等 16 大内置领域）。'}
             </p>
-            <span className="text-[11px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
               静态 System Prefix 自动对齐 DeepSeek / OpenAI / Claude / Gemini 前缀缓存（最高节省 90% 输入 Token 成本）。
             </span>
           </div>
@@ -363,7 +363,7 @@ export function PipelineTab({
             <span className="text-[12.5px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
               自定义 AI 专家 ({(refine.customExperts ?? []).length})
             </span>
-            <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               支持绑定专属域名通配符参与「智能选择」自动路由
             </span>
           </div>
@@ -426,7 +426,7 @@ export function PipelineTab({
                     style={{
                       backgroundColor: 'var(--sf-surface-2)',
                       border: isSelected
-                        ? '1px solid rgba(129, 140, 248, 0.45)'
+                        ? '1px solid rgba(52, 211, 153, 0.45)'
                         : '1px solid var(--sf-border-subtle)',
                     }}
                   >
@@ -443,7 +443,7 @@ export function PipelineTab({
                         </StatusBadge>
                         {item.urlPatterns && item.urlPatterns.length > 0 && (
                           <span
-                            className="text-[11px] sf-mono"
+                            className="text-[12px] sf-mono"
                             style={{ color: 'var(--sf-text-3)' }}
                           >
                             {item.urlPatterns.join(', ')}
@@ -451,7 +451,7 @@ export function PipelineTab({
                         )}
                       </div>
                       <span
-                        className="text-[11.5px] truncate"
+                        className="text-[12px] truncate"
                         style={{ color: 'var(--sf-text-2)' }}
                         title={item.systemPrompt}
                       >
@@ -976,7 +976,7 @@ export function PipelineTab({
                 ))}
               </div>
             ) : (
-              <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+              <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                 暂无术语条目。添加后会在翻译批次的提示词中自动注入。
               </span>
             )}
@@ -1003,7 +1003,7 @@ export function PipelineTab({
             <div className="min-w-0">
               <div className="flex items-center gap-[8px] flex-wrap">
                 <span className="text-[13px] font-medium" style={{ color: 'var(--sf-text-1)' }}>
-                  ① 命中本地缓存自动恢复
+                  1. 命中本地缓存自动恢复
                 </span>
                 <StatusBadge tone="live">零成本</StatusBadge>
               </div>
@@ -1023,13 +1023,13 @@ export function PipelineTab({
           <div
             className="rounded-[10px] px-[14px] py-[11px] flex flex-col gap-[8px]"
             style={{
-              backgroundColor: 'rgba(129, 140, 248, 0.05)',
-              border: '1px solid rgba(129, 140, 248, 0.2)',
+              backgroundColor: 'rgba(52, 211, 153, 0.05)',
+              border: '1px solid rgba(52, 211, 153, 0.2)',
             }}
           >
             <div className="flex items-center gap-[8px]">
               <span className="text-[13px] font-medium" style={{ color: 'var(--sf-text-1)' }}>
-                ② 检测到平台原生字幕时自动开启
+                2. 检测到平台原生字幕时自动开启
               </span>
               <StatusBadge tone="accent">仅 LLM 费用</StatusBadge>
             </div>
@@ -1074,7 +1074,7 @@ export function PipelineTab({
               <div className="min-w-0">
                 <div className="flex items-center gap-[8px] flex-wrap">
                   <span className="text-[13px] font-medium" style={{ color: 'var(--sf-text-1)' }}>
-                    ③ 无字幕视频自动发起语音识别（ASR）
+                    3. 无字幕视频自动发起语音识别（ASR）
                   </span>
                   <StatusBadge tone="warn">可能产生 ASR 费用</StatusBadge>
                 </div>
@@ -1093,7 +1093,7 @@ export function PipelineTab({
             </div>
             {rules.autoEnableOnNoSubtitle && (
               <div
-                className="flex items-center gap-[6px] text-[11px] px-[10px] py-[6px] rounded-[7px]"
+                className="flex items-center gap-[6px] text-[12px] px-[10px] py-[6px] rounded-[7px]"
                 style={{ backgroundColor: 'rgba(251, 191, 36, 0.12)', color: '#fcd34d' }}
               >
                 <AlertTriangle className="w-[13px] h-[13px] shrink-0" />
@@ -1146,7 +1146,7 @@ export function PipelineTab({
               注意：{siteConflict.join('、')} 同时出现在两栏，将按黑名单禁用处理。
             </span>
           ) : (
-            <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               失焦后自动保存，也可点击右侧按钮立即应用。
             </span>
           )}
@@ -1235,7 +1235,7 @@ export function PipelineTab({
                 defaultValue={DEFAULT_SETTINGS.shortcuts.prevCue}
                 onChange={(prevCue) => void onPatchSettings({ shortcuts: { prevCue } })}
               />
-              <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+              <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                 /
               </span>
               <ShortcutRecorder
@@ -1249,7 +1249,7 @@ export function PipelineTab({
           <SettingRow label="时间轴偏移微调（±0.25s）" description="临时修正字幕轻微提前或滞后。" bordered={false}>
             <span className="inline-flex items-center gap-[4px]">
               <kbd className="sf-kbd">Alt + [</kbd>
-              <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+              <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                 /
               </span>
               <kbd className="sf-kbd">Alt + ]</kbd>

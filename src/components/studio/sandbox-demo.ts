@@ -23,7 +23,7 @@ import { computeWaveformPeaks, STUDIO_SAMPLE_RATE } from './audio-extractor';
 
 export const SANDBOX_DEMO_VIDEO_KEY = 'local:sandbox_demo_v1:main' as const;
 export const SANDBOX_DEMO_DURATION_MS = 28000 as const;
-export const SANDBOX_DEMO_TITLE = 'SubFlow AI 字幕旗舰导览 · 免 Key 交互沙盒';
+export const SANDBOX_DEMO_TITLE = 'SubFlow AI 字幕功能导览 · 免 Key 交互沙盒';
 
 interface DemoSentenceSpec {
   id: string;

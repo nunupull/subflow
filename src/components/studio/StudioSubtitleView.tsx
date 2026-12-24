@@ -160,7 +160,7 @@ function buildStudioOriginalSegments(
   });
 }
 
-const SPEAKER_DOT_COLORS = ['#818cf8', '#34d399', '#fbbf24', '#f472b6', '#38bdf8'] as const;
+const SPEAKER_DOT_COLORS = ['#34d399', '#38bdf8', '#fbbf24', '#fb7185', '#a3e635'] as const;
 
 function getSpeakerDotColor(speaker: string): string {
   let hash = 0;
@@ -301,7 +301,7 @@ export function StudioSubtitleView({
   const renderSpeakerTag = (speaker: string) => (
     <span
       data-testid="sf-speaker-badge"
-      className="inline-flex items-center gap-[5px] mr-[7px] px-[7px] py-[1px] rounded-full text-[11px] font-medium align-middle"
+      className="inline-flex items-center gap-[5px] mr-[7px] px-[7px] py-[1px] rounded-full text-[12px] font-medium align-middle"
       style={{
         backgroundColor: 'rgba(255, 255, 255, 0.08)',
         border: '1px solid rgba(255, 255, 255, 0.14)',
@@ -369,7 +369,7 @@ export function StudioSubtitleView({
       const wordColor = isCurrentWord
         ? isBluray
           ? baseColor
-          : '#c7d2fe'
+          : '#A7F3D0'
         : isPassedWord
           ? isBluray
             ? isPrimaryRow
@@ -406,7 +406,7 @@ export function StudioSubtitleView({
           }}
           className={
             display.interactiveWordLookup
-              ? 'rounded-[3px] cursor-pointer transition-colors duration-100 hover:bg-indigo-400/25'
+              ? 'rounded-[3px] cursor-pointer transition-colors duration-100 hover:bg-emerald-400/25'
               : 'transition-colors duration-100'
           }
           style={
@@ -414,7 +414,7 @@ export function StudioSubtitleView({
               color: isSelected ? '#FFFFFF' : wordColor,
               padding: '0px',
               textDecoration: isSelected
-                ? 'underline solid #818cf8'
+                ? 'underline solid #34D399'
                 : isCurrentWord && !isBluray
                   ? 'underline solid rgba(165, 180, 252, 0.65)'
                   : 'none',
@@ -592,16 +592,16 @@ export function StudioSubtitleView({
             {lookupResult?.word || selectedWord}
           </span>
           {lookupResult?.phonetic && (
-            <span className="sf-mono text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="sf-mono text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               {lookupResult.phonetic}
             </span>
           )}
           {lookupResult?.pos && (
             <span
-              className="px-[6px] py-[1px] rounded-[4px] text-[10px] font-medium"
+              className="px-[6px] py-[1px] rounded-[4px] text-[12px] font-medium"
               style={{
                 backgroundColor: 'var(--sf-accent-soft)',
-                color: '#c7d2fe',
+                color: '#A7F3D0',
               }}
             >
               {lookupResult.pos}
@@ -639,13 +639,13 @@ export function StudioSubtitleView({
           <div
             className="rounded-[8px] px-[9px] py-[7px] flex flex-col gap-[3px]"
             style={{
-              backgroundColor: 'rgba(129, 140, 248, 0.1)',
-              border: '1px solid rgba(129, 140, 248, 0.22)',
+              backgroundColor: 'rgba(52, 211, 153, 0.1)',
+              border: '1px solid rgba(52, 211, 153, 0.22)',
             }}
           >
             <span
-              className="inline-flex items-center gap-[4px] text-[10px] font-medium"
-              style={{ color: '#c7d2fe' }}
+              className="inline-flex items-center gap-[4px] text-[12px] font-medium"
+              style={{ color: '#A7F3D0' }}
             >
               <Sparkles className="w-[10px] h-[10px]" />
               当前句精准语境
@@ -655,7 +655,7 @@ export function StudioSubtitleView({
             </span>
           </div>
 
-          <div className="text-[11px] leading-[16px]" style={{ color: 'var(--sf-text-2)' }}>
+          <div className="text-[12px] leading-[16px]" style={{ color: 'var(--sf-text-2)' }}>
             通用释义：{lookupResult.generalMeaning}
           </div>
 
@@ -718,11 +718,11 @@ export function StudioSubtitleView({
       type="button"
       data-testid="sf-loop-badge"
       onClick={onExitLoop}
-      className="inline-flex items-center gap-[5px] px-[10px] py-[3px] rounded-full text-[11px] font-medium cursor-pointer pointer-events-auto transition-colors hover:bg-indigo-500/30"
+      className="inline-flex items-center gap-[5px] px-[10px] py-[3px] rounded-full text-[12px] font-medium cursor-pointer pointer-events-auto transition-colors hover:bg-emerald-500/30"
       style={{
-        backgroundColor: 'rgba(99, 102, 241, 0.22)',
-        border: '1px solid rgba(129, 140, 248, 0.45)',
-        color: '#e0e7ff',
+        backgroundColor: 'rgba(16, 185, 129, 0.22)',
+        border: '1px solid rgba(52, 211, 153, 0.45)',
+        color: '#d1fae5',
       }}
     >
       <Repeat className="w-[11px] h-[11px]" />

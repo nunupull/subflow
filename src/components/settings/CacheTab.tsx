@@ -325,20 +325,20 @@ export function CacheTab({
               border: '1px solid var(--sf-border-subtle)',
             }}
           >
-            <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               累计完成任务 / 缓存省费
             </span>
             <div className="flex items-baseline gap-[6px] flex-wrap">
               <span className="sf-mono text-[20px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
                 {telemetry.jobsCompleted}
               </span>
-              <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+              <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                 次任务
               </span>
             </div>
             <span
               data-testid="sf-telemetry-cache-hits"
-              className="text-[11px] font-medium"
+              className="text-[12px] font-medium"
               style={{ color: 'var(--sf-live)' }}
             >
               缓存零成本命中 {telemetry.cacheHits} 次
@@ -353,13 +353,13 @@ export function CacheTab({
               border: '1px solid var(--sf-border-subtle)',
             }}
           >
-            <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               LLM 累计 Tokens
             </span>
             <span className="sf-mono text-[20px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
               {totalLlmTokens.toLocaleString()}
             </span>
-            <span className="text-[11px] sf-tabular" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px] sf-tabular" style={{ color: 'var(--sf-text-3)' }}>
               入 {telemetry.totalLlmInputTokens.toLocaleString()} · 出{' '}
               {telemetry.totalLlmOutputTokens.toLocaleString()}
               {telemetry.totalLlmCachedTokens > 0
@@ -376,13 +376,13 @@ export function CacheTab({
               border: '1px solid var(--sf-border-subtle)',
             }}
           >
-            <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               ASR 语音识别时长
             </span>
             <span className="sf-mono text-[20px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
               {formatAsrDuration(telemetry.totalAsrSeconds)}
             </span>
-            <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               有原生字幕视频消耗为 0 秒
             </span>
           </div>
@@ -392,19 +392,19 @@ export function CacheTab({
             className="rounded-[10px] p-[12px] flex flex-col gap-[4px]"
             style={{
               backgroundColor: 'var(--sf-surface-2)',
-              border: '1px solid rgba(129, 140, 248, 0.25)',
+              border: '1px solid rgba(52, 211, 153, 0.25)',
             }}
           >
             <div className="flex items-center justify-between gap-[4px]">
-              <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+              <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                 预估累计总花费
               </span>
               <StatusBadge tone="accent">BYOK 直连</StatusBadge>
             </div>
-            <span className="sf-mono text-[20px] font-semibold" style={{ color: '#c7d2fe' }}>
+            <span className="sf-mono text-[20px] font-semibold" style={{ color: '#7dd3fc' }}>
               {formatUsdCost(telemetry.estimatedCostUsd)}
             </span>
-            <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               重置于 {formatRelativeTime(telemetry.lastResetAt)}
             </span>
           </div>
@@ -452,7 +452,7 @@ export function CacheTab({
                     <td className="py-[8px] px-[12px] font-medium" style={{ color: 'var(--sf-text-1)' }}>
                       <span className="sf-mono">{providerKey}</span>
                       {stat.errors > 0 && (
-                        <span className="ml-[6px] text-[10px]" style={{ color: '#fca5a5' }}>
+                        <span className="ml-[6px] text-[12px]" style={{ color: '#fca5a5' }}>
                           ({stat.errors} 次异常)
                         </span>
                       )}
@@ -473,7 +473,7 @@ export function CacheTab({
                     <td className="py-[8px] px-[10px] text-right sf-mono" style={{ color: 'var(--sf-text-2)' }}>
                       {stat.avgLatencyMs > 0 ? `${Math.round(stat.avgLatencyMs)} ms` : '—'}
                     </td>
-                    <td className="py-[8px] px-[12px] text-right sf-mono" style={{ color: '#c7d2fe' }}>
+                    <td className="py-[8px] px-[12px] text-right sf-mono" style={{ color: '#7dd3fc' }}>
                       {formatUsdCost(stat.estimatedCostUsd)}
                     </td>
                   </tr>
@@ -506,7 +506,7 @@ export function CacheTab({
             className="rounded-[10px] p-[12px] flex flex-col gap-[2px]"
             style={{ backgroundColor: 'var(--sf-surface-2)', border: '1px solid var(--sf-border-subtle)' }}
           >
-            <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               已缓存基底轨道
             </span>
             <span className="sf-mono text-[20px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
@@ -520,7 +520,7 @@ export function CacheTab({
             className="rounded-[10px] p-[12px] flex flex-col gap-[2px]"
             style={{ backgroundColor: 'var(--sf-surface-2)', border: '1px solid var(--sf-border-subtle)' }}
           >
-            <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+            <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
               独立译文层数
             </span>
             <span className="sf-mono text-[20px] font-semibold" style={{ color: 'var(--sf-text-1)' }}>
@@ -532,16 +532,16 @@ export function CacheTab({
             style={{ backgroundColor: 'var(--sf-surface-2)', border: '1px solid var(--sf-border-subtle)' }}
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+              <span className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                 估算占用体积
               </span>
-              <span className="sf-mono text-[11px]" style={{ color: 'var(--sf-text-3)' }}>
+              <span className="sf-mono text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
                 {usagePct}%
               </span>
             </div>
             <span className="sf-mono text-[18px] font-semibold leading-[22px]" style={{ color: 'var(--sf-text-1)' }}>
               {stats ? formatBytes(stats.estimatedBytes) : '—'}
-              <span className="text-[11px] font-normal ml-[4px]" style={{ color: 'var(--sf-text-3)' }}>
+              <span className="text-[12px] font-normal ml-[4px]" style={{ color: 'var(--sf-text-3)' }}>
                 / {cache.maxSizeMb} MB
               </span>
             </span>
@@ -698,7 +698,7 @@ export function CacheTab({
                   style={{
                     backgroundColor: 'var(--sf-surface-2)',
                     border: entry.pinned
-                      ? '1px solid rgba(129, 140, 248, 0.35)'
+                      ? '1px solid rgba(52, 211, 153, 0.35)'
                       : '1px solid var(--sf-border-subtle)',
                     opacity: isBusy ? 0.65 : 1,
                   }}
@@ -717,7 +717,7 @@ export function CacheTab({
                       </span>
                     </div>
                     <div
-                      className="flex items-center gap-[8px] flex-wrap text-[11px] sf-tabular"
+                      className="flex items-center gap-[8px] flex-wrap text-[12px] sf-tabular"
                       style={{ color: 'var(--sf-text-3)' }}
                     >
                       <span>{formatTrackLabel(entry.origin, entry.segmentMode)}</span>
@@ -830,8 +830,8 @@ export function CacheTab({
                 导入字幕备份
               </div>
               <div className="text-[12px]" style={{ color: 'var(--sf-text-3)' }}>
-                支持 <code className="sf-mono text-[11px]">.aisub.json</code>（含完整双语与元数据）以及{' '}
-                <code className="sf-mono text-[11px]">.srt</code> / <code className="sf-mono text-[11px]">.vtt</code>。
+                支持 <code className="sf-mono text-[12px]">.aisub.json</code>（含完整双语与元数据）以及{' '}
+                <code className="sf-mono text-[12px]">.srt</code> / <code className="sf-mono text-[12px]">.vtt</code>。
               </div>
             </div>
             <button
@@ -860,7 +860,7 @@ export function CacheTab({
               type="checkbox"
               checked={runPipelineOnImport}
               onChange={(e) => setRunPipelineOnImport(e.target.checked)}
-              className="accent-indigo-500 w-[14px] h-[14px]"
+              className="accent-emerald-500 w-[14px] h-[14px]"
             />
             导入 SRT / VTT 后自动执行 AI 断句与翻译管线（.aisub.json 保持原样）
           </label>
@@ -930,7 +930,7 @@ export function CacheTab({
               data-testid="sf-export-include-keys"
               checked={includeKeysOnExport}
               onChange={(e) => setIncludeKeysOnExport(e.target.checked)}
-              className="accent-indigo-500 w-[14px] h-[14px] mt-[2px] shrink-0"
+              className="accent-emerald-500 w-[14px] h-[14px] mt-[2px] shrink-0"
             />
             <span>
               导出时包含 API Key（默认不勾选，自动脱敏清空所有密钥；仅在安全迁移至本人设备时勾选）

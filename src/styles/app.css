@@ -5,26 +5,29 @@
 :root {
   color-scheme: dark;
 
-  --sf-glass: rgba(18, 19, 24, 0.82);
-  --sf-glass-strong: rgba(16, 17, 22, 0.92);
-  --sf-sub-bg: rgba(10, 11, 14, 0.72);
-  --sf-surface-0: #0e0f14;
-  --sf-surface-1: #161820;
-  --sf-surface-2: #1e212b;
-  --sf-surface-3: #262a36;
+  --sf-glass: rgba(18, 20, 24, 0.86);
+  --sf-glass-strong: rgba(15, 17, 21, 0.94);
+  --sf-sub-bg: rgba(10, 12, 16, 0.76);
+  --sf-surface-0: #121418;
+  --sf-surface-1: #191c22;
+  --sf-surface-2: #22262f;
+  --sf-surface-3: #2b303c;
 
   --sf-border: rgba(255, 255, 255, 0.12);
   --sf-border-hover: rgba(255, 255, 255, 0.24);
-  --sf-border-subtle: rgba(255, 255, 255, 0.07);
+  --sf-border-subtle: rgba(255, 255, 255, 0.08);
+  --sf-highlight-top: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 
-  --sf-text-1: #f5f6fa;
-  --sf-text-2: rgba(245, 246, 250, 0.76);
-  --sf-text-3: rgba(245, 246, 250, 0.48);
+  --sf-text-1: #f1f5f9;
+  --sf-text-2: rgba(241, 245, 249, 0.76);
+  --sf-text-3: rgba(148, 163, 184, 0.78);
 
-  --sf-accent: #818cf8;
-  --sf-accent-soft: rgba(129, 140, 248, 0.16);
-  --sf-accent-solid: #6366f1;
-  --sf-accent-solid-hover: #5558e6;
+  --sf-accent: #34d399;
+  --sf-accent-soft: rgba(16, 185, 129, 0.14);
+  --sf-accent-solid: #10b981;
+  --sf-accent-solid-hover: #34d399;
+  --sf-timecode: #38bdf8;
+  --sf-timecode-soft: rgba(56, 189, 248, 0.14);
 
   --sf-live: #34d399;
   --sf-live-soft: rgba(52, 211, 153, 0.14);
@@ -87,7 +90,7 @@ a:focus-visible {
 .sf-textarea:focus-visible {
   outline: none;
   border-color: var(--sf-accent);
-  box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.32);
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.28);
 }
 
 /* Custom sleek dark scrollbar */
@@ -113,12 +116,14 @@ a:focus-visible {
 .sf-card {
   background-color: var(--sf-surface-1);
   border: 1px solid var(--sf-border-subtle);
+  box-shadow: var(--sf-highlight-top);
   border-radius: 14px;
 }
 
 .sf-card-compact {
   background-color: var(--sf-surface-1);
   border: 1px solid var(--sf-border-subtle);
+  box-shadow: var(--sf-highlight-top);
   border-radius: 12px;
 }
 
@@ -162,8 +167,8 @@ a:focus-visible {
 }
 
 .sf-select option {
-  background-color: #161820;
-  color: #f5f6fa;
+  background-color: #191c22;
+  color: #f1f5f9;
 }
 
 .sf-textarea {
@@ -194,9 +199,9 @@ a:focus-visible {
   border: 1px solid transparent;
   border-radius: 8px;
   background-color: var(--sf-accent-solid);
-  color: #ffffff;
+  color: #042f1e;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 150ms ease-out, opacity 150ms ease-out, transform 120ms ease-out;
@@ -394,7 +399,7 @@ a:focus-visible {
   background-color: var(--sf-surface-2);
   border: 1px solid var(--sf-border);
   font-family: var(--sf-font-mono);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1;
   color: var(--sf-text-2);
   white-space: nowrap;

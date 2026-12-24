@@ -324,7 +324,7 @@ export function TriggerPill(props: TriggerPillProps): React.ReactElement | null 
             size={14}
             strokeWidth={2}
             className="sf-pulse"
-            style={{ color: '#818CF8', flexShrink: 0 }}
+            style={{ color: '#34D399', flexShrink: 0 }}
           />
         )}
         {isLoading && !isStreamLive && uiPhase !== 'segmenting_translating' && (
@@ -332,7 +332,7 @@ export function TriggerPill(props: TriggerPillProps): React.ReactElement | null 
             size={14}
             strokeWidth={2}
             className="sf-spin"
-            style={{ color: '#818CF8', flexShrink: 0 }}
+            style={{ color: '#34D399', flexShrink: 0 }}
           />
         )}
         {isPartial && isStreamLive && (
@@ -352,7 +352,7 @@ export function TriggerPill(props: TriggerPillProps): React.ReactElement | null 
             size={12}
             strokeWidth={2.2}
             className="sf-spin"
-            style={{ color: '#818CF8', flexShrink: 0 }}
+            style={{ color: '#34D399', flexShrink: 0 }}
           />
         )}
         {isError && (
@@ -380,7 +380,7 @@ export function TriggerPill(props: TriggerPillProps): React.ReactElement | null 
                 <span
                   style={{
                     marginLeft: '5px',
-                    fontSize: '11px',
+                    fontSize: '12px',
                     color: '#34D399',
                     fontWeight: 500,
                   }}
@@ -494,7 +494,7 @@ export function TriggerPill(props: TriggerPillProps): React.ReactElement | null 
               border: 'none',
               backgroundColor: 'rgba(255, 255, 255, 0.1)',
               color: 'rgba(245, 246, 250, 0.85)',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 500,
               cursor: 'pointer',
               flexShrink: 0,
@@ -551,7 +551,7 @@ export function TriggerPill(props: TriggerPillProps): React.ReactElement | null 
               bottom: '0px',
               height: '2px',
               width: formatPercent(progress),
-              backgroundColor: '#818CF8',
+              backgroundColor: '#34D399',
               transition: 'width 200ms ease-out',
             }}
           />
@@ -566,7 +566,7 @@ export function TriggerPill(props: TriggerPillProps): React.ReactElement | null 
               bottom: '0px',
               height: '2px',
               width: '40%',
-              backgroundColor: '#818CF8',
+              backgroundColor: '#34D399',
             }}
           />
         )}
@@ -603,7 +603,7 @@ export function TriggerPill(props: TriggerPillProps): React.ReactElement | null 
             <div
               style={{
                 marginTop: '4px',
-                fontSize: '11px',
+                fontSize: '12px',
                 lineHeight: '16px',
                 color: 'rgba(245, 246, 250, 0.66)',
               }}
@@ -617,7 +617,7 @@ export function TriggerPill(props: TriggerPillProps): React.ReactElement | null 
                 marginTop: '6px',
                 paddingTop: '5px',
                 borderTop: '1px solid rgba(251, 191, 36, 0.2)',
-                fontSize: '11px',
+                fontSize: '12px',
                 lineHeight: '16px',
                 color: '#FCD34D',
               }}

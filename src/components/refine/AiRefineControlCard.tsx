@@ -232,11 +232,11 @@ export function ProviderBadgeIcon({ profile }: { profile: LlmProfile | undefined
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path
         d="M12 3.6L19.2 7.8V16.2L12 20.4L4.8 16.2V7.8L12 3.6Z"
-        stroke="#6366F1"
+        stroke="#10B981"
         strokeWidth="2.1"
         strokeLinejoin="round"
       />
-      <circle cx="12" cy="12" r="2.4" fill="#6366F1" />
+      <circle cx="12" cy="12" r="2.4" fill="#34D399" />
     </svg>
   );
 }
@@ -346,7 +346,7 @@ export function AiRefineControlCard(props: AiRefineControlCardProps): React.Reac
         gap: '2px',
         padding: compact ? '6px 8px' : '8px 10px',
         borderRadius: '12px',
-        backgroundColor: '#202024',
+        backgroundColor: '#191C22',
         border: '1px solid rgba(255, 255, 255, 0.08)',
         boxSizing: 'border-box',
         flexShrink: 0,
@@ -364,7 +364,7 @@ export function AiRefineControlCard(props: AiRefineControlCardProps): React.Reac
           gap: compact ? '7px' : '9px',
           padding: compact ? '6px 10px' : '8px 12px',
           borderRadius: '10px',
-          backgroundColor: '#2A2A30',
+          backgroundColor: '#22262F',
           minHeight: compact ? '34px' : '40px',
           boxSizing: 'border-box',
         }}
@@ -558,11 +558,10 @@ export function AiRefineControlCard(props: AiRefineControlCardProps): React.Reac
               height: '18px',
               padding: '0 6px',
               borderRadius: '4.5px',
-              background: 'linear-gradient(135deg, #A78BFA 0%, #7C83F7 48%, #60A5FA 100%)',
-              boxShadow:
-                'inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 1px 3px rgba(96, 165, 250, 0.2)',
-              color: '#FFFFFF',
-              fontSize: '11px',
+              background: 'rgba(16, 185, 129, 0.16)',
+              border: '1px solid rgba(52, 211, 153, 0.36)',
+              color: '#6EE7B7',
+              fontSize: '12px',
               fontWeight: 700,
               lineHeight: '18px',
               letterSpacing: '0.01em',
@@ -599,7 +598,7 @@ export function AiRefineControlCard(props: AiRefineControlCardProps): React.Reac
               border: '1.3px solid rgba(255, 255, 255, 0.56)',
               backgroundColor: 'transparent',
               color: 'rgba(255, 255, 255, 0.82)',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 600,
               lineHeight: '1',
               cursor: 'help',
@@ -635,8 +634,8 @@ export function AiRefineControlCard(props: AiRefineControlCardProps): React.Reac
             borderRadius: '9999px',
             border: 'none',
             background: refine.enabled
-              ? 'linear-gradient(135deg, #8B5CF6 0%, #6366F1 100%)'
-              : '#63636B',
+              ? 'linear-gradient(135deg, #10B981 0%, #0EA5E9 100%)'
+              : '#475569',
             cursor: 'pointer',
             flexShrink: 0,
             transition: 'background 160ms ease-out',
@@ -665,9 +664,9 @@ export function AiRefineControlCard(props: AiRefineControlCardProps): React.Reac
           title={`已启用 BYOK 本地语境预读 · 已锁定 ${termCount} 项专业术语`}
           style={{
             padding: compact ? '2px 10px 3px' : '2px 12px 4px',
-            fontSize: '11px',
-            lineHeight: '15px',
-            color: '#A5B4FC',
+            fontSize: '12px',
+            lineHeight: '16px',
+            color: '#6EE7B7',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',

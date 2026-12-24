@@ -11,10 +11,10 @@ const BADGE_STYLES: Record<BadgeTone, { bg: string; color: string; dot: string; 
     border: 'rgba(255, 255, 255, 0.08)',
   },
   accent: {
-    bg: 'rgba(129, 140, 248, 0.16)',
-    color: '#c7d2fe',
-    dot: '#818cf8',
-    border: 'rgba(129, 140, 248, 0.28)',
+    bg: 'rgba(56, 189, 248, 0.15)',
+    color: '#7dd3fc',
+    dot: '#38bdf8',
+    border: 'rgba(56, 189, 248, 0.30)',
   },
   live: {
     bg: 'rgba(52, 211, 153, 0.14)',
@@ -55,7 +55,7 @@ export function StatusBadge({
   return (
     <span
       data-testid={testId}
-      className={`inline-flex items-center gap-[5px] px-[8px] py-[2px] rounded-full text-[11px] font-medium leading-[16px] whitespace-nowrap ${className}`}
+      className={`inline-flex items-center gap-[5px] px-[8px] py-[2px] rounded-full text-[12px] font-medium leading-[16px] whitespace-nowrap ${className}`}
       style={{
         backgroundColor: s.bg,
         color: s.color,
@@ -232,7 +232,7 @@ export function SliderField({
         }}
       />
       {hint && (
-        <span className="text-[11px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
+        <span className="text-[12px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
           {hint}
         </span>
       )}
@@ -368,7 +368,7 @@ export function Field({
       </div>
       {children}
       {hint && (
-        <span className="text-[11px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
+        <span className="text-[12px] leading-[16px]" style={{ color: 'var(--sf-text-3)' }}>
           {hint}
         </span>
       )}

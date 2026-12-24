@@ -127,7 +127,7 @@ function fnv1aBytesHex(bytes: Uint8Array): string {
 
 /**
  * 为任意本地文件生成稳定的 16 位内容哈希（<=8MB 全量 SHA-256；大文件头/中/尾采样 SHA-256）
- * 确保相同本地文件再次拖入时命中 `local:{hash}:main` IndexedDB 缓存，<50ms 秒开。
+ * 确保相同本地文件再次拖入时命中 `local:{hash}:main` IndexedDB 缓存，<50ms 即刻恢复。
  */
 export async function computeLocalFileHash(file: File): Promise<string> {
   let sampleBytes: Uint8Array;

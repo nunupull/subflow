@@ -283,7 +283,7 @@ export const SIDEBAR_COPY = {
 } as const;
 
 export const TOAST_COPY = {
-  cacheHit: '已命中本地缓存，秒开双语字幕',
+  cacheHit: '已命中本地缓存，即刻加载双语字幕',
   exportSuccess: '字幕导出成功',
   exportFailed: '字幕导出失败，请稍后重试',
   copied: '已复制到剪贴板',

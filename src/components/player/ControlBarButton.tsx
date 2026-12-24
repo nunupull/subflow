@@ -53,15 +53,15 @@ export function ControlBarButton(props: ControlBarButtonProps): React.ReactEleme
   else if (isStreaming || (isActive && cached) || (uiPhase === 'idle' && cached)) {
     dotColor = '#34D399';
   } else if (isLoading || isActive) {
-    dotColor = '#818CF8';
+    dotColor = '#34D399';
   }
 
   const iconColor = isError
     ? '#FCA5A5'
     : isActive || popoverOpen
-      ? '#A5B4FC'
+      ? '#6EE7B7'
       : isLoading || isAwaiting
-        ? '#C7D2FE'
+        ? '#A7F3D0'
         : '#F5F6FA';
 
   const isInline = variant === 'inline';
@@ -157,7 +157,7 @@ export function ControlBarButton(props: ControlBarButtonProps): React.ReactEleme
             position: 'absolute',
             top: '-2px',
             right: '-3px',
-            color: isActive || isLoading ? '#818CF8' : '#E2E4F0',
+            color: isActive || isLoading ? '#34D399' : '#E2E4F0',
           }}
         />
       </span>

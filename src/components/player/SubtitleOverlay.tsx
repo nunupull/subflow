@@ -468,7 +468,7 @@ export function SubtitleOverlay(props: SubtitleOverlayProps): React.ReactElement
         backgroundColor: 'rgba(255, 255, 255, 0.09)',
         border: '1px solid rgba(255, 255, 255, 0.14)',
         color: 'rgba(245, 246, 250, 0.9)',
-        fontSize: '11px',
+        fontSize: '12px',
         fontWeight: 500,
         lineHeight: '16px',
         fontStyle: 'normal',
@@ -601,7 +601,7 @@ export function SubtitleOverlay(props: SubtitleOverlayProps): React.ReactElement
             100,
             Math.max(0, Math.round(((adjustedTimeMs - seg.startMs) / span) * 20) * 5),
           );
-          wordColor = isBluray ? origBaseColor : '#C7D2FE';
+          wordColor = isBluray ? origBaseColor : '#A7F3D0';
           wordOpacity = 1;
         } else {
           karaokeState = 'upcoming';
@@ -638,9 +638,9 @@ export function SubtitleOverlay(props: SubtitleOverlayProps): React.ReactElement
               color: isSelectedWord || isHoveredWord ? '#FFFFFF' : wordColor,
               opacity: isSelectedWord || isHoveredWord ? 1 : wordOpacity,
               backgroundColor: isSelectedWord
-                ? 'rgba(129, 140, 248, 0.3)'
+                ? 'rgba(52, 211, 153, 0.3)'
                 : isHoveredWord
-                  ? 'rgba(129, 140, 248, 0.2)'
+                  ? 'rgba(52, 211, 153, 0.2)'
                   : 'transparent',
               borderRadius: '3px',
               padding: '0px',
@@ -801,10 +801,10 @@ export function SubtitleOverlay(props: SubtitleOverlayProps): React.ReactElement
         marginBottom: '5px',
         borderRadius: '9999px',
         backgroundColor: 'rgba(20, 22, 34, 0.9)',
-        border: '1px solid rgba(129, 140, 248, 0.42)',
+        border: '1px solid rgba(52, 211, 153, 0.42)',
         boxShadow: '0 4px 12px rgba(0, 0, 0, 0.36)',
-        color: '#E0E7FF',
-        fontSize: '11px',
+        color: '#d1fae5',
+        fontSize: '12px',
         fontWeight: 500,
         lineHeight: '16px',
         cursor: 'pointer',
@@ -813,7 +813,7 @@ export function SubtitleOverlay(props: SubtitleOverlayProps): React.ReactElement
         whiteSpace: 'nowrap',
       }}
     >
-      <Repeat size={11} style={{ color: '#818CF8', flexShrink: 0 }} />
+      <Repeat size={11} style={{ color: '#34D399', flexShrink: 0 }} />
       <span>{OVERLAY_COPY.loopBadgeText}</span>
     </button>
   );
@@ -888,7 +888,7 @@ export function SubtitleOverlay(props: SubtitleOverlayProps): React.ReactElement
                 fontSize: '12px',
               }}
             >
-              <Loader2 size={12} className="sf-spin" style={{ color: '#818CF8' }} />
+              <Loader2 size={12} className="sf-spin" style={{ color: '#34D399' }} />
               <span>{OVERLAY_COPY.seekingSegment}</span>
             </div>
           ) : (
@@ -987,7 +987,7 @@ export function SubtitleOverlay(props: SubtitleOverlayProps): React.ReactElement
               bottom: '0px',
               width: '1px',
               borderLeft: dragPos.snappedX
-                ? '1px dashed rgba(129, 140, 248, 0.72)'
+                ? '1px dashed rgba(52, 211, 153, 0.72)'
                 : '1px dashed rgba(255, 255, 255, 0.18)',
               pointerEvents: 'none',
             }}
@@ -1044,7 +1044,7 @@ export function SubtitleOverlay(props: SubtitleOverlayProps): React.ReactElement
               whiteSpace: 'nowrap',
             }}
           >
-            <Loader2 size={12} className="sf-spin" style={{ color: '#818CF8' }} />
+            <Loader2 size={12} className="sf-spin" style={{ color: '#34D399' }} />
             <span>{OVERLAY_COPY.seekingSegment}</span>
           </div>
         ) : (
@@ -1072,7 +1072,7 @@ export function SubtitleOverlay(props: SubtitleOverlayProps): React.ReactElement
                   backgroundColor: 'rgba(16, 17, 22, 0.78)',
                   border: '1px solid rgba(255, 255, 255, 0.14)',
                   color: 'rgba(245, 246, 250, 0.72)',
-                  fontSize: '10px',
+                  fontSize: '12px',
                   cursor: isDragging ? 'grabbing' : 'grab',
                   pointerEvents: 'auto',
                   opacity: boxHovered || isDragging ? 1 : 0,

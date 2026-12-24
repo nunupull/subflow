@@ -3936,7 +3936,7 @@ export class SubtitleOrchestrator {
     const track = await getBaseTrack(baseKey);
     if (!track) return { cues: [], coveredRanges: [] };
 
-    // Studio 本地文件二次拖入时通过 LIST_CACHE + GET_TRACK_CUES 直接秒开缓存，按 baseKey 短防抖计入 cacheHits
+    // Studio 本地文件二次拖入时通过 LIST_CACHE + GET_TRACK_CUES 直接复用缓存，按 baseKey 短防抖计入 cacheHits
     if (
       track.isComplete &&
       track.cues.length > 0 &&
@@ -4314,7 +4314,7 @@ export class SubtitleOrchestrator {
   }
 
   // ============================================================
-  // v1.0 旗舰新增接口：AI 导读 / 视频术语表 / 内联改字 / 查词 / Studio 管线 / Telemetry
+  // v1.0 核心新增接口：AI 导读 / 视频术语表 / 内联改字 / 查词 / Studio 管线 / Telemetry
   // ============================================================
 
   private async resolveCuesForVideo(

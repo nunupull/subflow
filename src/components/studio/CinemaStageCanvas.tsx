@@ -78,8 +78,8 @@ export function CinemaStageCanvas({
       height * 0.38,
       width * 0.55,
     );
-    glowGrad.addColorStop(0, 'rgba(129, 140, 248, 0.13)');
-    glowGrad.addColorStop(0.55, 'rgba(71, 85, 118, 0.06)');
+    glowGrad.addColorStop(0, 'rgba(56, 189, 248, 0.11)');
+    glowGrad.addColorStop(0.55, 'rgba(16, 185, 129, 0.05)');
     glowGrad.addColorStop(1, 'rgba(10, 12, 18, 0)');
     ctx.fillStyle = glowGrad;
     ctx.fillRect(0, 0, width, height);
@@ -117,11 +117,11 @@ export function CinemaStageCanvas({
       const isHead = Math.abs(i - activeIdx) <= 1;
 
       if (isHead) {
-        ctx.fillStyle = '#c7d2fe';
+        ctx.fillStyle = '#38bdf8';
       } else if (isPlayed) {
-        ctx.fillStyle = 'rgba(129, 140, 248, 0.86)';
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.86)';
       } else {
-        ctx.fillStyle = 'rgba(245, 246, 250, 0.18)';
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.18)';
       }
 
       ctx.beginPath();
@@ -134,7 +134,7 @@ export function CinemaStageCanvas({
       for (const ch of chapters) {
         const ratio = Math.max(0, Math.min(1, ch.startMs / durationMs));
         const cx = barAreaLeft + ratio * barAreaWidth;
-        ctx.strokeStyle = 'rgba(129, 140, 248, 0.36)';
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.42)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(cx, centerY - maxBarHalf - 8);
@@ -154,12 +154,12 @@ export function CinemaStageCanvas({
       <div className="absolute top-[14px] left-[16px] right-[16px] flex items-center justify-between gap-[12px]">
         <div className="flex items-center gap-[8px] min-w-0">
           <span
-            className="px-[8px] py-[2px] rounded-full text-[11px] font-medium shrink-0"
+            className="px-[8px] py-[2px] rounded-full text-[12px] font-medium shrink-0"
             style={{
-              backgroundColor: isDemo ? 'rgba(129, 140, 248, 0.18)' : 'rgba(52, 211, 153, 0.14)',
-              color: isDemo ? '#c7d2fe' : '#6ee7b7',
+              backgroundColor: isDemo ? 'rgba(56, 189, 248, 0.16)' : 'rgba(52, 211, 153, 0.14)',
+              color: isDemo ? '#7dd3fc' : '#6ee7b7',
               border: isDemo
-                ? '1px solid rgba(129, 140, 248, 0.32)'
+                ? '1px solid rgba(56, 189, 248, 0.32)'
                 : '1px solid rgba(52, 211, 153, 0.28)',
             }}
           >
@@ -167,18 +167,18 @@ export function CinemaStageCanvas({
           </span>
           <span
             className="text-[12px] font-medium truncate"
-            style={{ color: 'rgba(245, 246, 250, 0.72)' }}
+            style={{ color: 'rgba(241, 245, 249, 0.76)' }}
           >
             {title}
           </span>
         </div>
 
         <span
-          className="sf-mono text-[11px] px-[8px] py-[2px] rounded-[6px] shrink-0"
+          className="sf-mono text-[12px] px-[8px] py-[2px] rounded-[6px] shrink-0"
           style={{
-            backgroundColor: 'rgba(14, 15, 20, 0.68)',
-            color: 'rgba(245, 246, 250, 0.68)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
+            backgroundColor: 'rgba(18, 20, 24, 0.76)',
+            color: '#38bdf8',
+            border: '1px solid rgba(56, 189, 248, 0.22)',
           }}
         >
           {formatTimecode(currentTimeMs)} / {formatTimecode(durationMs)}
@@ -189,7 +189,7 @@ export function CinemaStageCanvas({
       {activeChapter && (
         <div className="absolute top-[46px] left-[16px] max-w-[76%]">
           <div
-            className="inline-flex items-center gap-[6px] px-[10px] py-[4px] rounded-[8px] text-[11px]"
+            className="inline-flex items-center gap-[6px] px-[10px] py-[4px] rounded-[8px] text-[12px]"
             style={{
               backgroundColor: 'rgba(16, 17, 22, 0.72)',
               border: '1px solid rgba(255, 255, 255, 0.07)',
