@@ -2,6 +2,19 @@
 
 本项目遵循语义化版本规范：兼容问题修复递增修订号（如 `1.0.1`），向后兼容的体验或功能增强递增次版本号（如 `1.1.0`），涉及不兼容存储或架构调整递增主版本号（如 `2.0.0`）。
 
+## [1.0.4] - 2026-12-24
+
+### 修复
+- **歌唱与现场演出长拖音节奏自适应与舞台标签剥离**：`parseYoutubeJson3` 现剥离纯非语音舞台标记（如 `[拍手]`、`[音楽]`、`[Applause]`、`[Music]`、`♪`），并识别 YouTube 滚动字幕中的 `dDurationMs = 0` 硬清屏边界；在区分 CJK（`>= 420ms/字`）与拉丁语系（`>= 620ms/词`）局部节奏滑窗下，歌唱拖音不再被按常速口语强行截断为 `220ms`，消除句中伪停顿标记与尾音提前熄灭，同时保持常规演讲停顿切分零回归。
+- **日语黏着语素语法锁、跨停顿防提前与句内长间奏切分**：`syntax-guard.ts` 补齐日语助词、活用助动词与促音尾（`っ`/`ッ`）锁定，防止分片与规则断句把完整词干（如 `りえ|た`、`仕方が|ない`）拦腰劈开；`rule-segmenter.ts` 收紧跨停顿合并阈值并取消停顿前独立短句惩罚，避免前奏口号或残字把下一句歌词提前 `1.9s～2.9s` 显示；新增 `silence-split.ts`，自动拆分或收缩跨越 `>= 2.4s` 器乐独奏/长静音空窗的粘连字幕，消除屏幕长时间冻结。
+- **同音/假名纠错软对齐与 YouTube 贴片广告时钟隔离**：`diff-atoms.ts` 新增日语平/片假名等价软匹配，`llm-segmenter.ts` 与 `chunk-runner.ts` 在开启同音纠错或去口癖时适度放宽对齐阈值，避免高质量歌词纠错被误判降级为规则断句；`YouTubeAdapter.isAdPlaying` 检测 `.ad-showing` / `.ad-interrupting` 贴片与中插广告状态，在广告播放期隐藏主视频字幕并暂停时间轴覆盖，广告结束后自动递增纪元重新锚定主视频进度。
+- **旧版错位缓存自动失效与未完成流式碎片隔离**：将 `SEGMENT_VERSION` 升级至 `3`，`selectBestTrackCandidate` 在自动恢复缓存时过滤旧版 `segmentVersion !== 3` 断句轨，并在视频具备原生字幕时忽略历史未完成的 `asr-stream` 碎片轨，确保覆盖升级后自动生成对齐后的新版字幕。
+
+### 工程与兼容性
+- **结构拆薄与棘轮收紧**：将 `diff-atoms.ts`、`chunk-partition.ts`、`track-selector.ts`、`karaoke-dom.ts`、`html5-tracks.ts`、`youtube-xml.ts` 与 `silence-split.ts` 拆出为独立纯函数模块，`diff-align.ts` 降至 `621` 行（低于 `800` 行红线），另 6 个存量大文件体积棘轮水位同步下调。
+- **三层真实样本回归与端到端校验**：新增 `tests/unit/lyric-and-sync-alignment.test.ts`（覆盖日语演唱会实录边缘样本、YouTube 广告段与 `v3` 缓存隔离、标准英文演讲基线）、`tests/unit/extracted-helpers.test.ts` 以及 Chromium E2E Check 39（`&list=RD...&start_radio=1` 广告切换校验）。
+- **数据兼容性**：从 `1.0.0`～`1.0.3` 覆盖升级后，保存在 `chrome.storage.local` 的 API Key、自定义领域专家与样式设置，以及 `IndexedDB` 中的视频术语表与原位编辑记录均完整保留；旧版 `SEGMENT_VERSION = 2` 自动断句缓存会在再次打开视频时按新版算法自动重新生成。
+
 ## [1.0.3] - 2026-12-23
 
 ### 修复

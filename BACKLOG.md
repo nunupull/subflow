@@ -12,9 +12,10 @@
 | SF-007 | 已发布 | 字幕同步与衔接 | 观看视频时偶发上一句字幕结束后下一句未及时接上（含实时转写 1 秒心跳误丢滞后词、流式异步断句窗口空白、正常语速句间换气闪烁及分片交界接力延迟） | 流式心跳 `300ms～2.5s` 往返词零丢包、异步 `flush` 期间快照持续可见、连续对白 `<= 620ms` 换气间隙平滑桥接且间奏不拖尾（`tests/unit/subtitle-sync-handoff.test.ts`） | [v1.0.2](https://github.com/nunupull/subflow/releases/tag/v1.0.2) |
 | SF-008 | 已发布 | 界面细节 | 弹窗与设置页中 DeepSeek 等模型服务商徽标手绘图形粗糙失真 | 7 个预设模型服务商图标全部替换为官方标准矢量路径并通过渲染校验（`tests/unit/subtitle-sync-handoff.test.ts`） | [v1.0.2](https://github.com/nunupull/subflow/releases/tag/v1.0.2) |
 | SF-009 | 已发布 | 原生字幕探测 | 原本自带字幕的视频在后台空闲休眠、YouTube SPA 切集、Bilibili SSR 列表/人工 CC、动态 `<track>` 或跨站播放器下偶发被误识别为「无字幕」并要求配置 ASR 密钥 | 单元测试覆盖 Bilibili SSR `subtitle.list`、TTML 解析、SW 冷启动恢复与分 P 键细化（`tests/unit/native-subtitle-detection.test.ts`），Chromium E2E Check 38 在清空全部 ASR 密钥下验证零误报，且 Check 24 文章页装饰视频保持零注入 | [v1.0.3](https://github.com/nunupull/subflow/releases/tag/v1.0.3) |
-| SF-004 | 待验证 | 长视频稳定性 | 观看 60 分钟以上视频并连续快速拖动进度条时，观察抢占并发池在模型接口偶发 `429` 限流下的分片补齐表现 | 构造长视频多次 Seek + 注入间歇性 `429` 响应的测试场景，确认当前播放位置优先恢复且无永久停留在未译状态的分片 | 候选 v1.0.4 |
+| SF-010 | 已发布 | 歌唱/现场音画同步与广告隔离 | YouTube 现场演唱会/音乐视频及 Radio Mix 播放列表下，因舞台标签粘连、歌唱长拖音被按口语截断、跨停顿提前合并、句内多秒间奏冻结、贴片广告占用同一 `<video>` 时钟及旧版缓存继续命中，导致字幕明显音画不同步 | 三层真实样本测试（`tests/unit/lyric-and-sync-alignment.test.ts`）验证无 `[拍手]`/`[音楽]` 残留、副歌与下句不提前抢跑、无跨 7s/15s 间奏冻结、同音纠错零回退、`SEGMENT_VERSION=3` 屏蔽旧版缓存；Chromium E2E Check 39 验证 `.ad-showing` 期间隐藏主视频字幕并在广告结束后自动恢复对齐 | [v1.0.4](https://github.com/nunupull/subflow/releases/tag/v1.0.4) |
+| SF-004 | 待验证 | 长视频稳定性 | 观看 60 分钟以上视频并连续快速拖动进度条时，观察抢占并发池在模型接口偶发 `429` 限流下的分片补齐表现 | 构造长视频多次 Seek + 注入间歇性 `429` 响应的测试场景，确认当前播放位置优先恢复且无永久停留在未译状态的分片 | 候选 v1.0.5 |
 | SF-005 | 待验证 | 断句质量 | 收集双人或多人技术播客在快速接话且无 `<v Speaker>` 标签时的跨人合句样本 | 基于真实字幕片段建立最小测试夹具，在不拆碎常规单人从句的前提下降低问答连句比例 | 候选 v1.1.0 |
-| SF-006 | 待验证 | 升级保护 | 为 `IndexedDB`（`subflow_ai_subtitle_db`）补充跨版本覆盖升级的旧记录读取、LRU 淘汰与置顶保留专项测试 | 预置旧版结构轨道与置顶术语后执行读写和 LRU 清理，置顶轨道与用户自定义术语零丢失 | 候选 v1.0.4 |
+| SF-006 | 待验证 | 升级保护 | 为 `IndexedDB`（`subflow_ai_subtitle_db`）补充跨版本覆盖升级的旧记录读取、LRU 淘汰与置顶保留专项测试 | 预置旧版结构轨道与置顶术语后执行读写和 LRU 清理，置顶轨道与用户自定义术语零丢失 | 候选 v1.0.5 |
 
 ## 新增用户反馈记录模板
 

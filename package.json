@@ -1,6 +1,6 @@
 {
   "name": "subflow-ai-subtitle",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "type": "module",
   "description": "为无字幕或外语视频生成双语字幕的 Chrome / Edge 扩展",
