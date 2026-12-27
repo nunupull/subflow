@@ -12,8 +12,88 @@
   <meta property="og:url" content="https://nunupull.github.io/subflow/" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://nunupull.github.io/subflow/social-preview.png" />
+  <link rel="canonical" href="https://nunupull.github.io/subflow/" />
+  <link rel="alternate" type="text/plain" title="LLM Summary (llms.txt)" href="https://nunupull.github.io/subflow/llms.txt" />
+  <link rel="alternate" type="text/plain" title="LLM Full Reference (llms-full.txt)" href="https://nunupull.github.io/subflow/llms-full.txt" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="alternate icon" href="./icon-128.png" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "SubFlow",
+        "alternateName": "SubFlow 无字幕实时转写与语义重断句双语视频字幕扩展",
+        "applicationCategory": "BrowserApplication",
+        "operatingSystem": "Chrome 116+, Microsoft Edge 116+ (Manifest V3)",
+        "softwareVersion": "1.0.5",
+        "url": "https://nunupull.github.io/subflow/",
+        "downloadUrl": "https://github.com/nunupull/subflow/releases",
+        "installUrl": "https://github.com/nunupull/subflow/releases",
+        "codeRepository": "https://github.com/nunupull/subflow",
+        "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "screenshot": "https://nunupull.github.io/subflow/social-preview.png",
+        "description": "Open-source BYOK Chrome and Edge extension for live tab audio ASR on uncaptioned web videos, semantic sentence merging of fragmented auto-captions, full-video terminology alignment, and local media subtitle export.",
+        "featureList": [
+          "Live tab audio capture and 16 kHz Offscreen AudioWorklet resampling to BYOK ASR providers",
+          "Semantic sentence merging for fragmented 2-second YouTube, Bilibili, Coursera, and TED auto-captions",
+          "Vocal cadence sustain adaptation, >=2400ms internal interlude splitting, and YouTube ad clock isolation",
+          "16 domain presets and full-video terminology lock with static Prefix Cache system prompts",
+          "In-browser local audio/video studio exporting SRT, VTT, ASS, TXT, Markdown, and .aisub.json"
+        ],
+        "author": {
+          "@type": "Person",
+          "name": "nunupull",
+          "url": "https://github.com/nunupull"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How does SubFlow merge fragmented 2-second YouTube auto-captions before translating?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "SubFlow buffers platform auto-captions across clause boundaries, merges them into complete grammatical sentences with CJK and Japanese syntactic guards, translates with full-video terminology context, and preserves word-level timing highlights."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can SubFlow generate subtitles for web videos that have no native captions?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. SubFlow uses active-tab audio capture (tabCapture) and an Offscreen AudioWorklet to stream or segment 16 kHz mono PCM directly to your configured ASR provider such as Deepgram Nova-3, Groq Whisper, ElevenLabs Scribe, AssemblyAI, DashScope, SenseVoice, or local faster-whisper."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does SubFlow upload local video files to a cloud server?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Local audio and video files are decoded and segmented inside your browser (or via the optional 127.0.0.1 loopback Python helper) and sent only to your own configured ASR/LLM endpoint."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "为什么普通文章页的静音循环视频不会触发 SubFlow 控件？",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "SubFlow 严格聚焦真实音视频场景，自动过滤文章页里静音、循环播放或尺寸极小的装饰性 video 元素，不打扰日常网页阅读。"
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
   <style>
     @font-face {
       font-family: "IBM Plex Sans";
@@ -670,14 +750,17 @@
     <footer>
       <div>
         同系列开源工具：
+        <a href="https://nunupull.github.io/">全部工具总览</a> ·
         <a href="https://nunupull.github.io/contextflow/">ContextFlow</a> ·
         <a href="https://nunupull.github.io/foreign-press-pdf/">Foreign Press PDF</a> ·
+        <a href="https://nunupull.github.io/ortho-scan/">OrthoScan</a> ·
         <a href="https://nunupull.github.io/cure/">Cure</a> ·
         <a href="https://nunupull.github.io/meteor-studio/">Meteor Studio</a>
       </div>
       <div class="mono">
         <a href="https://github.com/nunupull/subflow">github.com/nunupull/subflow</a> ·
-        <a href="./llms.txt">llms.txt</a> · MIT
+        <a href="./llms.txt">llms.txt</a> ·
+        <a href="./llms-full.txt">llms-full.txt</a> · MIT
       </div>
     </footer>
   </div>

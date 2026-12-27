@@ -1,5 +1,12 @@
 // 字幕卡拉 OK 分词对齐、60fps 纯 DOM 扫光直写与蓝光阴影/说话人色点纯函数
 
+import {
+  SOFT_MATCH_THRESHOLD,
+  computeAtomSimilarity,
+  expandTokensToAtoms,
+  extractNormalizedAtoms,
+  myersMatchIndices,
+} from '@/core/segmentation/diff-atoms';
 import { stripTrailingSentencePeriod } from '@/core/utils/text';
 import type { WordToken } from '@/shared/types';
 import { clamp } from './runtime';
@@ -197,77 +204,120 @@ export function buildOriginalDisplaySegments(
     }));
   }
 
-  // 将展示词贪心前向对齐至 cue.words 时间轴（支持 1:1 词素与 1:N 多字短语比例插值）
-  const timings = new Array<{ startMs: number; endMs: number }>(wordCounter);
-  let wCursor = 0;
+  // 单调 Myers + 同音/假名软相似度原子对齐：即使 LLM 执行同音纠错（如「勝てる→語る」「足→推し」），
+  // 也能在左右锚点间精确插值纠错词时间，彻底杜绝贪心前缀扫越界导致的卡拉 OK 漂移
   const wordPieces = rawPieces.filter((p) => p.kind === 'word');
+  const srcAtoms = expandTokensToAtoms(words);
+  const dstAtoms: Array<{ norm: string; pieceIdx: number }> = [];
+  for (let p = 0; p < wordPieces.length; p++) {
+    const parts = extractNormalizedAtoms(wordPieces[p].raw);
+    for (const norm of parts) {
+      dstAtoms.push({ norm, pieceIdx: p });
+    }
+  }
 
-  let i = 0;
-  while (i < wordPieces.length) {
-    const targetNorm = normalizeTokenForMatch(wordPieces[i].raw);
-    let matchedIdx = -1;
-    const maxLookahead = Math.min(words.length - 1, wCursor + 4);
-    for (let k = wCursor; k <= maxLookahead; k++) {
-      const candidateNorm = normalizeTokenForMatch(words[k].text);
-      if (
-        candidateNorm &&
-        targetNorm &&
-        (candidateNorm === targetNorm ||
-          candidateNorm.startsWith(targetNorm) ||
-          targetNorm.startsWith(candidateNorm))
-      ) {
-        matchedIdx = k;
-        break;
+  const timings = new Array<{ startMs: number; endMs: number } | undefined>(wordCounter);
+  if (srcAtoms.length > 0 && dstAtoms.length > 0) {
+    const srcNorms = srcAtoms.map((a) => a.norm);
+    const dstNorms = dstAtoms.map((a) => a.norm);
+    const { matches: exactMatches, exceeded } = myersMatchIndices(
+      srcNorms,
+      dstNorms,
+      srcNorms.length + dstNorms.length,
+    );
+
+    const allMatches: Array<[number, number]> = [];
+    if (!exceeded) {
+      const sentinels: Array<[number, number]> = [
+        [-1, -1],
+        ...exactMatches,
+        [srcNorms.length, dstNorms.length],
+      ];
+      for (let g = 0; g < sentinels.length - 1; g++) {
+        const [prevS, prevD] = sentinels[g];
+        const [nextS, nextD] = sentinels[g + 1];
+        if (prevS >= 0 && prevD >= 0) {
+          allMatches.push([prevS, prevD]);
+        }
+        let sCursor = prevS + 1;
+        for (let d = prevD + 1; d < nextD && sCursor < nextS; d++) {
+          const lookLimit = Math.min(nextS, sCursor + 5);
+          for (let s = sCursor; s < lookLimit; s++) {
+            if (computeAtomSimilarity(srcNorms[s], dstNorms[d]) >= SOFT_MATCH_THRESHOLD) {
+              allMatches.push([s, d]);
+              sCursor = s + 1;
+              break;
+            }
+          }
+        }
       }
     }
 
-    if (matchedIdx !== -1) {
-      const tok = words[matchedIdx];
-      const candNorm = normalizeTokenForMatch(tok.text);
-      let spanCount = 1;
-      if (candNorm.length > targetNorm.length && candNorm.startsWith(targetNorm)) {
-        let acc = targetNorm;
-        while (i + spanCount < wordPieces.length && acc.length < candNorm.length) {
-          const nextNorm = normalizeTokenForMatch(wordPieces[i + spanCount].raw);
-          if (!nextNorm || !candNorm.startsWith(acc + nextNorm)) break;
-          acc += nextNorm;
-          spanCount += 1;
-        }
+    const pieceBounds = new Array<{ firstSrc: number; lastSrc: number } | undefined>(wordCounter);
+    for (const [si, di] of allMatches) {
+      const pIdx = dstAtoms[di].pieceIdx;
+      const cur = pieceBounds[pIdx];
+      if (!cur) {
+        pieceBounds[pIdx] = { firstSrc: si, lastSrc: si };
+      } else {
+        if (si < cur.firstSrc) cur.firstSrc = si;
+        if (si > cur.lastSrc) cur.lastSrc = si;
       }
+    }
 
-      if (spanCount > 1) {
-        const tokStart = tok.startMs;
-        const tokEnd = Math.max(tokStart + 40 * spanCount, tok.endMs);
-        const totalDur = tokEnd - tokStart;
-        const weights = wordPieces
-          .slice(i, i + spanCount)
-          .map((wp) => Math.max(1, Array.from(wp.raw).length));
-        const weightSum = weights.reduce((acc, v) => acc + v, 0);
-        let cursorMs = tokStart;
-        for (let s = 0; s < spanCount; s++) {
-          const sliceDur =
-            s === spanCount - 1
-              ? Math.max(30, tokEnd - cursorMs)
-              : Math.max(30, Math.round((totalDur * weights[s]) / weightSum));
-          const endSlice = Math.min(tokEnd, cursorMs + sliceDur);
-          timings[i + s] = { startMs: cursorMs, endMs: Math.max(cursorMs + 30, endSlice) };
-          cursorMs = timings[i + s].endMs;
-        }
-        wCursor = matchedIdx + 1;
-        i += spanCount;
+    for (let p = 0; p < wordCounter; p++) {
+      const b = pieceBounds[p];
+      if (b) {
+        const sMs = srcAtoms[b.firstSrc].startMs;
+        const eMs = Math.max(sMs + 30, srcAtoms[b.lastSrc].endMs);
+        timings[p] = { startMs: sMs, endMs: eMs };
+      }
+    }
+
+    // 对因同音/改字未直接命中的连续展示词，严格在左右相邻匹配锚点之间按字重均匀插值
+    let p = 0;
+    while (p < wordCounter) {
+      if (timings[p]) {
+        p++;
         continue;
       }
+      const runStart = p;
+      while (p < wordCounter && !timings[p]) p++;
+      const runEnd = p - 1;
 
-      timings[i] = { startMs: tok.startMs, endMs: Math.max(tok.startMs + 40, tok.endMs) };
-      wCursor = matchedIdx + 1;
-    } else {
-      const prevEnd = i > 0 ? timings[i - 1].endMs : cueStartMs;
-      const nextStart = wCursor < words.length ? words[wCursor].startMs : cueEndMs;
-      const safeStart = Math.max(cueStartMs, prevEnd);
-      const safeEnd = Math.max(safeStart + 60, nextStart);
-      timings[i] = { startMs: safeStart, endMs: safeEnd };
+      const leftEndMs = runStart > 0 && timings[runStart - 1] ? timings[runStart - 1]!.endMs : cueStartMs;
+      const rightStartMs =
+        runEnd + 1 < wordCounter && timings[runEnd + 1] ? timings[runEnd + 1]!.startMs : cueEndMs;
+      const safeStart = Math.max(cueStartMs, leftEndMs);
+      const count = runEnd - runStart + 1;
+      const safeEnd = Math.max(safeStart + count * 40, rightStartMs);
+      const totalSpan = safeEnd - safeStart;
+
+      const weights = new Array<number>(count);
+      let weightSum = 0;
+      for (let k = 0; k < count; k++) {
+        const w = Math.max(1, Array.from(wordPieces[runStart + k].raw).length);
+        weights[k] = w;
+        weightSum += w;
+      }
+      let cursorMs = safeStart;
+      for (let k = 0; k < count; k++) {
+        const sliceDur =
+          k === count - 1
+            ? Math.max(30, safeEnd - cursorMs)
+            : Math.max(30, Math.round((totalSpan * weights[k]) / weightSum));
+        const endSlice = Math.min(safeEnd, cursorMs + sliceDur);
+        timings[runStart + k] = { startMs: cursorMs, endMs: Math.max(cursorMs + 30, endSlice) };
+        cursorMs = timings[runStart + k]!.endMs;
+      }
     }
-    i += 1;
+  } else {
+    const safeSpan = Math.max(wordCounter * 40, cueEndMs - cueStartMs);
+    for (let p = 0; p < wordCounter; p++) {
+      const sMs = Math.round(cueStartMs + (safeSpan * p) / wordCounter);
+      const eMs = Math.max(sMs + 30, Math.round(cueStartMs + (safeSpan * (p + 1)) / wordCounter));
+      timings[p] = { startMs: sMs, endMs: eMs };
+    }
   }
 
   return rawPieces.map((p) => {

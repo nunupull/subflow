@@ -2,6 +2,7 @@
 // 处理 tStartMs / dDurationMs / segs / tOffsetMs / aAppend 滚动行与 acAsrConf 置信度
 
 import type { RawCue, TimingPrecision, WordToken } from '../../shared/types';
+import { isTightSyntaxWordPair } from '../segmentation/syntax-guard';
 import { decodeHtmlEntities, sanitizeSubtitleText } from '../utils/text';
 
 export interface YoutubeJson3Seg {
@@ -84,6 +85,7 @@ function stripStageNoiseTags(text: string): string {
 
 interface InternalWord extends WordToken {
   eventId: number;
+  seqOrder: number;
   eventTokenCount: number;
   eventEndMs: number;
   hasExplicitOffset: boolean;
@@ -129,7 +131,8 @@ function finalizeEvents(events: ReadonlyArray<YoutubeJson3Event>): ParsedSubtitl
   let explicitOffsetCount = 0;
   let totalSegCount = 0;
 
-  // 收集 YouTube rolling ASR 的硬清屏事件（aAppend: 1 + 空换行 + dDurationMs === 0），锁定真实的乐句/停顿边界
+  // 收集 YouTube rolling ASR 的硬清屏事件（aAppend: 1 + 空换行，真实 protobuf 常省略 dDurationMs=0）
+  // 以及纯舞台噪音事件（[音楽]/[拍手]/♪）作为真实乐句停顿边界
   const hardResetTimesMs: number[] = [];
   for (let ei = 0; ei < events.length; ei++) {
     const ev = events[ei];
@@ -137,9 +140,14 @@ function finalizeEvents(events: ReadonlyArray<YoutubeJson3Event>): ParsedSubtitl
     const joinedRaw = Array.isArray(ev.segs)
       ? ev.segs.map((s) => (typeof s?.utf8 === 'string' ? s.utf8 : '')).join('')
       : '';
-    const hasExplicitShortDur =
-      typeof ev.dDurationMs === 'number' && Number.isFinite(ev.dDurationMs) && ev.dDurationMs <= 20;
-    if (ev.aAppend === 1 && isPureNoiseOrEmpty(joinedRaw) && hasExplicitShortDur) {
+    const isOmittedOrZeroDur =
+      ev.dDurationMs === undefined ||
+      (typeof ev.dDurationMs === 'number' && Number.isFinite(ev.dDurationMs) && ev.dDurationMs <= 20);
+    const isAppendReset = ev.aAppend === 1 && isPureNoiseOrEmpty(joinedRaw) && isOmittedOrZeroDur;
+    const isPureStageBreak =
+      !isPureNoiseOrEmpty(joinedRaw) &&
+      isPureNoiseOrEmpty(stripStageNoiseTags(decodeHtmlEntities(joinedRaw)));
+    if (isAppendReset || isPureStageBreak) {
       hardResetTimesMs.push(Math.max(0, Math.round(ev.tStartMs)));
     }
   }
@@ -199,6 +207,7 @@ function finalizeEvents(events: ReadonlyArray<YoutubeJson3Event>): ParsedSubtitl
         endMs: Math.min(eventEndMs, wordStartMs + estimatedDurMs),
         hasLeadingSpace,
         eventId: ei,
+        seqOrder: internalWords.length + eventWords.length,
         eventTokenCount: 0,
         eventEndMs,
         hasExplicitOffset: hasExplicitOffset && (si === 0 || offsetMs > 0),
@@ -229,11 +238,63 @@ function finalizeEvents(events: ReadonlyArray<YoutubeJson3Event>): ParsedSubtitl
   const hasWordTimestamps =
     explicitOffsetCount >= 2 || (totalSegCount > 0 && explicitOffsetCount / totalSegCount >= 0.2);
 
-  // 对词级时间戳做局部语速/拖音自适应收敛（常规演讲保持紧凑停顿，歌唱长音不断裂不早灭）
+  // 对词级时间戳做局部语速/拖音自适应收敛（常规演讲保持紧凑停顿，歌唱长音不断裂不早灭，零负间隙重叠）
   const words: WordToken[] = [];
   if (hasWordTimestamps && internalWords.length > 0) {
-    internalWords.sort((a, b) => a.startMs - b.startMs);
+    internalWords.sort((a, b) => a.startMs - b.startMs || a.seqOrder - b.seqOrder);
     const n = internalWords.length;
+
+    // 拆分同一起始时刻的并发词（如 YouTube ASR 省略连续 seg 的 tOffsetMs 或跨事件边界碰撞），确保 startMs 严格递增
+    let runStart = 0;
+    while (runStart < n) {
+      const t0 = internalWords[runStart].startMs;
+      let runEnd = runStart;
+      while (runEnd + 1 < n && internalWords[runEnd + 1].startMs === t0) {
+        runEnd++;
+      }
+      if (runEnd > runStart) {
+        const count = runEnd - runStart + 1;
+        const nextDistinctStart =
+          runEnd + 1 < n ? internalWords[runEnd + 1].startMs : internalWords[runEnd].eventEndMs;
+        let totalEstDur = 0;
+        let totalUnits = 0;
+        const unitWeights = new Array<number>(count);
+        for (let k = 0; k < count; k++) {
+          const w = internalWords[runStart + k];
+          totalEstDur += estimateSpokenTokenDurationMs(w.text);
+          const u = Math.max(1, countCadenceUnits(w.text));
+          unitWeights[k] = u;
+          totalUnits += u;
+        }
+        const availSpan = Math.max(0, Math.min(nextDistinctStart - t0, totalEstDur));
+        if (availSpan >= count * 15) {
+          let accUnits = 0;
+          let prevStart = t0;
+          for (let k = 0; k < count; k++) {
+            const targetStart =
+              k === 0
+                ? t0
+                : Math.min(
+                    nextDistinctStart - (count - k) * 10,
+                    Math.max(prevStart + 15, Math.round(t0 + (availSpan * accUnits) / totalUnits)),
+                  );
+            internalWords[runStart + k].startMs = targetStart;
+            prevStart = targetStart;
+            accUnits += unitWeights[k];
+          }
+        } else if (nextDistinctStart > t0) {
+          const step = Math.max(1, Math.floor((nextDistinctStart - t0) / count));
+          for (let k = 1; k < count; k++) {
+            internalWords[runStart + k].startMs = Math.min(
+              nextDistinctStart - 1,
+              t0 + step * k,
+            );
+          }
+        }
+      }
+      runStart = runEnd + 1;
+    }
+
     const unitStepMs = new Float64Array(n);
     const crossesHardReset = new Uint8Array(n);
 
@@ -310,15 +371,36 @@ function finalizeEvents(events: ReadonlyArray<YoutubeJson3Event>): ParsedSubtitl
         } else {
           targetDurMs = Math.min(950, Math.max(spokenDurMs, Math.round(units * localMedianUnitStep * 0.8)));
         }
+      } else if (
+        CJK_TEST_RE.test(curr.text) &&
+        crossesHardReset[i] === 0 &&
+        next &&
+        next.eventId === curr.eventId &&
+        isTightSyntaxWordPair(curr.text, next.text, undefined, true, 0)
+      ) {
+        // 同一 json3 乐句事件内的语法紧耦合拖音（如「別～～の」「優しくし～～て」），避免被 220ms 口语上限截断制造虚假句中空隙；
+        // 同时绝不跨独立实词（如「足 | 一緒」「なの | キス」）向右拉伸，完整保留真实换气停顿
+        const rawStep = next.startMs - curr.startMs;
+        if (rawStep >= 650 && rawStep <= 1650) {
+          targetDurMs = Math.min(
+            MAX_SUSTAINED_TOKEN_MS,
+            Math.max(spokenDurMs, Math.round(rawStep * 0.88)),
+          );
+        }
       }
 
       let endMs = Math.min(curr.eventEndMs, curr.startMs + targetDurMs);
-      if (next && next.startMs > curr.startMs) {
-        const margin = isSustainedCadence && next.startMs - curr.startMs > 200 ? 40 : 0;
-        endMs = Math.min(endMs, next.startMs - margin);
+      if (next && next.startMs >= curr.startMs) {
+        const step = next.startMs - curr.startMs;
+        const margin = (isSustainedCadence || targetDurMs > spokenDurMs) && step > 200 ? 40 : 0;
+        endMs = Math.min(endMs, Math.max(curr.startMs, next.startMs - margin));
       }
-      if (endMs < curr.startMs + MIN_WORD_MS) {
-        endMs = curr.startMs + MIN_WORD_MS;
+      const minFloor =
+        next && next.startMs >= curr.startMs
+          ? Math.min(MIN_WORD_MS, Math.max(0, next.startMs - curr.startMs))
+          : MIN_WORD_MS;
+      if (endMs < curr.startMs + minFloor) {
+        endMs = curr.startMs + minFloor;
       }
       // 同步回写（若 rawCue 引用了同一对象）
       curr.endMs = endMs;

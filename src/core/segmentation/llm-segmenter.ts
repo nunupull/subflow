@@ -15,6 +15,7 @@ import type {
   WordToken,
 } from '../../shared/types';
 import { mergeGlossaries } from '../intelligence/auto-glossary';
+import { routeAiExpertHeuristic } from '../refine/router';
 import {
   isCjkDominant,
   isCjkLanguage,
@@ -24,6 +25,7 @@ import { alignSegmentedTextToWords, type AlignmentResult } from './diff-align';
 import { packTokenWindows } from './pre-split';
 import { applyReadabilityPostProcess } from './readability';
 import { segmentWordsByRules } from './rule-segmenter';
+import { isSyntaxLockedBoundary } from './syntax-guard';
 
 export interface LlmSegmentOptions {
   llmProvider: LlmProvider;
@@ -66,14 +68,97 @@ export interface LlmSegmentResult {
   usage: LlmUsage;
 }
 
+const CJK_CHAR_RE =
+  /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af\uff66-\uff9f]/g;
+
+function countSpeechUnits(text: string, cjkMode: boolean): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 1;
+  if (cjkMode) {
+    const matches = trimmed.match(CJK_CHAR_RE);
+    return Math.max(1, matches ? matches.length : Array.from(trimmed).length);
+  }
+  return Math.max(1, trimmed.split(/\s+/).filter(Boolean).length);
+}
+
+/**
+ * 判断词流是否属于歌唱/慢速抒情/现场演出等持续发声节奏（而非常规快速口语演讲），
+ * 用于自适应抬高声学停顿提示阈值并指导 LLM 按单乐句断行，避免跨多小节合句造成提前剧透。
+ */
+export function detectSustainedVocalStream(
+  tokens: ReadonlyArray<WordToken>,
+  title?: string,
+): boolean {
+  if (title) {
+    const routed = routeAiExpertHeuristic({ title, surface: 'subtitle' });
+    if (routed.expertId === 'music-lyrics') return true;
+  }
+  if (tokens.length < 12) return false;
+
+  const sampleText = tokens
+    .slice(0, 60)
+    .map((t) => t.text)
+    .join(' ');
+  const cjkMode = isCjkDominant(sampleText);
+
+  const unitDurs: number[] = [];
+  let gapCount = 0;
+  let gapGe380 = 0;
+  let longRestCount = 0;
+  let totalUnits = 0;
+  let activeSpanMs = 0;
+
+  for (let i = 0; i < tokens.length; i++) {
+    const curr = tokens[i];
+    const units = countSpeechUnits(curr.text, cjkMode);
+    totalUnits += units;
+    const dur = Math.max(0, curr.endMs - curr.startMs);
+    if (dur > 0) {
+      unitDurs.push(dur / units);
+    }
+    if (i > 0) {
+      const prev = tokens[i - 1];
+      const gap = Math.max(0, curr.startMs - prev.endMs);
+      gapCount++;
+      if (gap >= 380) gapGe380++;
+      if (gap >= 1000) longRestCount++;
+      // 剔除 > 8s 器乐纯间奏后统计人声活跃速率
+      activeSpanMs += dur + Math.min(gap, 4000);
+    } else {
+      activeSpanMs += dur;
+    }
+  }
+
+  unitDurs.sort((a, b) => a - b);
+  const medianUnitDur = unitDurs.length > 0 ? unitDurs[unitDurs.length >>> 1] : 0;
+  const pauseFrac380 = gapCount > 0 ? gapGe380 / gapCount : 0;
+  const activeRate = activeSpanMs > 0 ? totalUnits / (activeSpanMs / 1000) : 99;
+
+  if (medianUnitDur >= (cjkMode ? 300 : 380) && pauseFrac380 >= 0.22) {
+    return true;
+  }
+  if (longRestCount >= 3 && activeRate <= (cjkMode ? 4.4 : 1.6)) {
+    return true;
+  }
+  return false;
+}
+
 /** 构造带轻量 ` / ` 声学停顿提示的输入文本（不暴露数字时间戳，防止 LLM 幻觉） */
 export function buildPauseHintedText(
   tokens: ReadonlyArray<WordToken>,
   enablePauseHints = true,
-  pauseHintThresholdMs = 450,
+  pauseHintThresholdMs?: number,
 ): string {
   if (tokens.length === 0) return '';
   if (!enablePauseHints) return joinTokensText(tokens);
+
+  const sampleText = tokens
+    .slice(0, 60)
+    .map((t) => t.text)
+    .join(' ');
+  const cjkSample = isCjkDominant(sampleText);
+  const effectiveThreshold =
+    pauseHintThresholdMs ?? (detectSustainedVocalStream(tokens) ? 920 : 450);
 
   const pieces: Array<{ text: string; hasLeadingSpace?: boolean }> = [];
   for (let i = 0; i < tokens.length; i++) {
@@ -82,7 +167,11 @@ export function buildPauseHintedText(
       const prev = tokens[i - 1];
       const gap = curr.startMs - prev.endMs;
       const speakerSwitched = Boolean(curr.speaker && prev.speaker && curr.speaker !== prev.speaker);
-      if (gap >= pauseHintThresholdMs || speakerSwitched) {
+      const lockedSyntax =
+        !speakerSwitched &&
+        gap < 1350 &&
+        isSyntaxLockedBoundary(prev, curr, i >= 2 ? tokens[i - 2] : undefined, cjkSample);
+      if ((gap >= effectiveThreshold && !lockedSyntax) || speakerSwitched) {
         pieces.push({ text: ' / ', hasLeadingSpace: true });
       }
     }
@@ -98,6 +187,7 @@ export function buildSegmentationMessages(params: {
   cjkMode: boolean;
   maxChars: number;
   enablePauseHints: boolean;
+  lyricMode?: boolean;
   cleanDisfluencies?: boolean;
   homophoneCorrection?: boolean;
   glossaryTerms?: ReadonlyArray<string>;
@@ -107,16 +197,38 @@ export function buildSegmentationMessages(params: {
   previousBadOutput?: string;
 }): LlmMessage[] {
   const { cjkMode, maxChars, enablePauseHints } = params;
-  const idealMin = cjkMode
-    ? Math.max(10, Math.round(maxChars * 0.44))
-    : Math.max(32, Math.round(maxChars * 0.54));
-  const idealMax = Math.round(maxChars * 0.96);
-  const langRule = cjkMode
-    ? `Keep each subtitle line <= ${maxChars} full-width characters (ideal ${idealMin}-${idealMax} chars, typically 14-32 Chinese characters forming a complete clause or sentence).`
-    : `Keep each subtitle line <= ${maxChars} characters (ideal ${idealMin}-${idealMax} chars / 8-16 words forming a complete sentence or self-contained clause).`;
+  const isLyricMode =
+    params.lyricMode ??
+    Boolean(
+      params.title &&
+        routeAiExpertHeuristic({ title: params.title, surface: 'subtitle' }).expertId ===
+          'music-lyrics',
+    );
+  const idealMin = isLyricMode
+    ? cjkMode
+      ? 6
+      : 20
+    : cjkMode
+      ? Math.max(10, Math.round(maxChars * 0.44))
+      : Math.max(32, Math.round(maxChars * 0.54));
+  const effectiveMax = isLyricMode ? (cjkMode ? Math.min(maxChars, 22) : Math.min(maxChars, 56)) : maxChars;
+  const idealMax = isLyricMode
+    ? cjkMode
+      ? Math.min(effectiveMax, 18)
+      : Math.min(effectiveMax, 46)
+    : Math.round(maxChars * 0.96);
+  const langRule = isLyricMode
+    ? cjkMode
+      ? `This is a sung song / live vocal track. Keep each line time-locked to ONE sung musical phrase (<= ${effectiveMax} chars, ideal ${idealMin}-${idealMax} chars). NEVER merge two sung bars separated by \` / \` into one long sentence, or future lyrics will appear seconds before they are sung.`
+      : `This is a sung song / live vocal track. Keep each line time-locked to ONE sung musical phrase (<= ${effectiveMax} chars, ideal 4-10 words). NEVER merge two sung bars separated by \` / \` into one long line.`
+    : cjkMode
+      ? `Keep each subtitle line <= ${maxChars} full-width characters (ideal ${idealMin}-${idealMax} chars, typically 14-32 Chinese characters forming a complete clause or sentence).`
+      : `Keep each subtitle line <= ${maxChars} characters (ideal ${idealMin}-${idealMax} chars / 8-16 words forming a complete sentence or self-contained clause).`;
 
   const pauseRule = enablePauseHints
-    ? ' The marker ` / ` indicates a real acoustic speaker pause or speaker turn (a strong natural clause boundary); ALWAYS remove every ` / ` in your output.'
+    ? isLyricMode
+      ? ' The marker ` / ` marks a vocal rest between sung musical phrases; ALWAYS place `<br>` at every ` / ` boundary and remove every ` / ` in your output.'
+      : ' The marker ` / ` indicates a real acoustic speaker pause or speaker turn (a strong natural clause boundary); ALWAYS remove every ` / ` in your output.'
     : '';
 
   const rule1 = params.cleanDisfluencies
@@ -265,7 +377,7 @@ export async function segmentWordsWithLlm(
     : (options.maxCharsLatin ?? preset.maxCharsLatin);
   const pauseSplitMs = options.pauseSplitMs ?? preset.pauseSplitMs;
   const enablePauseHints = options.enablePauseHints ?? true;
-  const pauseHintThresholdMs = options.pauseHintThresholdMs ?? 450;
+  const pauseHintThresholdMs = options.pauseHintThresholdMs;
   const minSimilarity = options.minSimilarityThreshold ?? 0.8;
   const maxRetries = Math.max(0, options.maxRetries ?? 1);
   const basePrecision = options.baseTimingPrecision ?? 'word';
@@ -304,6 +416,7 @@ export async function segmentWordsWithLlm(
       : windowTokens.length;
 
     const inputText = buildPauseHintedText(windowTokens, enablePauseHints, pauseHintThresholdMs);
+    const windowLyricMode = detectSustainedVocalStream(windowTokens, options.title);
     let chosenAlignment: AlignmentResult | null = null;
     let lastBadOutput: string | undefined;
     let lastFeedback: string | undefined;
@@ -321,6 +434,7 @@ export async function segmentWordsWithLlm(
           cjkMode,
           maxChars,
           enablePauseHints,
+          lyricMode: windowLyricMode,
           cleanDisfluencies,
           homophoneCorrection,
           glossaryTerms,
@@ -435,18 +549,23 @@ export async function segmentWordsWithLlm(
       targetCpsLatin: options.targetCpsLatin,
     });
 
-    // 与上一批次尾部做防重叠微调
+    // 与上一批次尾部做防重叠微调（入场发声时刻优先，裁剪前句尾部，绝不将下句起始时刻向后推迟）
     if (allCues.length > 0 && processedBatch.length > 0) {
       const prevLast = allCues[allCues.length - 1];
       const nextFirst = processedBatch[0];
       const minGap = options.minGapMs ?? 80;
       if (nextFirst.startMs < prevLast.endMs + minGap) {
-        if (prevLast.endMs > nextFirst.startMs) {
-          const mid = Math.round((prevLast.endMs + nextFirst.startMs) / 2);
-          prevLast.endMs = Math.max(prevLast.startMs + 200, mid - Math.floor(minGap / 2));
-          nextFirst.startMs = Math.max(prevLast.endMs + 20, mid + Math.floor(minGap / 2));
-        } else {
-          prevLast.endMs = Math.max(prevLast.startMs + 400, nextFirst.startMs - minGap);
+        if (nextFirst.startMs - minGap >= prevLast.startMs + 160) {
+          prevLast.endMs = nextFirst.startMs - minGap;
+        } else if (prevLast.endMs > nextFirst.startMs) {
+          const trimmedEnd = Math.max(prevLast.startMs + 120, nextFirst.startMs - 20);
+          prevLast.endMs = trimmedEnd;
+          if (nextFirst.startMs < prevLast.endMs) {
+            nextFirst.startMs = prevLast.endMs;
+          }
+          if (nextFirst.endMs <= nextFirst.startMs) {
+            nextFirst.endMs = nextFirst.startMs + 120;
+          }
         }
       }
     }

@@ -1,0 +1,108 @@
+# SubFlow — Full Technical Context (`llms-full.txt`)
+
+> Open-source (MIT) Chrome and Microsoft Edge Manifest V3 extension (v1.0.5) for live tab audio ASR on uncaptioned web videos, semantic sentence merging of fragmented auto-captions, full-video terminology alignment, and local audio/video bilingual subtitle generation—100% client-side BYOK.
+
+## Canonical Endpoints
+- Website & Interactive Preview: https://nunupull.github.io/subflow/
+- Concise Index (`llms.txt`): https://nunupull.github.io/subflow/llms.txt
+- GitHub Repository: https://github.com/nunupull/subflow
+- Prebuilt Releases (`chrome-mv3.zip`): https://github.com/nunupull/subflow/releases
+- Ecosystem Root Hub: https://nunupull.github.io/
+
+---
+
+## 1. Structural Problem & Comparison
+
+Watching foreign-language lectures, engineering interviews, podcasts, or live performances runs into three structural bottlenecks:
+1. Standard subtitle plugins cannot work when a video has no native captions, and translate platform 2-second auto-captions line by line mid-clause.
+2. Commercial all-in-one plugins paywall live ASR and video-wide terminology alignment even for BYOK users, while injecting noisy widgets onto decorative background videos on article pages.
+3. Cloud transcription websites force uploading entire private or multi-gigabyte media files to remote servers.
+
+| Dimension | Traditional Subtitle Plugins | Subscription All-in-One Plugins | Cloud Transcription Sites | SubFlow (`v1.0.5`) |
+| --- | --- | --- | --- | --- |
+| Uncaptioned web videos | Unavailable | Paywalled or billed per minute | Download + upload required | Live active-tab `tabCapture` + `16 kHz` `AudioWorklet` ASR directly via BYOK |
+| Fragmented 2s auto-captions | Translates half-clauses literally | Paid tier only | Offline batch re-transcription | Semantic sentence merging with syntactic guards & word-level timing preserved |
+| Video-wide terminology & cost | No cross-cue memory | Often paywalled with BYOK | Fixed prompts | 16 domain presets + extracted glossary in byte-identical static system prefix for Prefix Cache |
+| Concerts / background music | Relies on native captions | Fixed silence threshold stalls | Offline only | Adaptive accompaniment silence threshold, vocal cadence extension & `>= 2400ms` interlude splitting |
+| Local media processing | Not supported | Redirects to cloud upload | Uploads full file | Browser-local decoding & 6 exports (`SRT`, `VTT`, `ASS`, `TXT`, `Markdown`, `.aisub.json`) |
+| Non-video page hygiene | Video sites only | False triggers on decorative loops | Separate site | Strictly video/audio only; explicitly ignores muted looping `<video>` elements |
+
+---
+
+## 2. Architecture & Provider Matrix
+
+- **Extension Layout**:
+  - `entrypoints/`: MV3 `background` (network proxy & state coordinator), `offscreen` (`AudioWorklet` `16 kHz` mono PCM resampler), `content` (fullscreen/PiP overlay & sidebar), `popup`, `options`, `studio` (local media workbench + offline no-key demo).
+  - `src/adapters/`: Platform extractors for YouTube (`fmt=json3` word cues + ad detector), Bilibili, X, Coursera, Udemy, TED, Vimeo, and standard HTML5 players, plus decorative background-video filtering.
+  - `src/core/`: Parsers (WebVTT hybrid fallback, YouTube json3), syntax-guarded semantic segmenters, full-video terminology extractor, Prefix Cache translation pipeline, and 6-format exporters.
+  - `src/runtime/`: Stream clock, dynamic silence segmentation, and seamless cue handoff.
+  - `companion/server.py`: Optional Python 3.12+ standard-library helper listening exclusively on `127.0.0.1:8765` with mandatory token auth; supports local `faster-whisper` or forwarding to user-configured Whisper-compatible APIs for full-timeline pre-transcription.
+
+- **Supported LLMs (Merging, Translation, Terminology, Word Lookup)**:
+  - DeepSeek (`deepseek-chat`), OpenAI (`gpt-4.1-mini`), Anthropic Claude (`claude-haiku-4-5` with `cache_control`), Google Gemini (`gemini-2.5-flash-lite` with redundant thinking disabled), SiliconFlow, Groq, local Ollama (`http://127.0.0.1:11434/v1`), or any OpenAI-compatible endpoint, plus automatic fallback model switching on `429` / `5xx`.
+- **Supported ASR Providers (Live Tab Audio & Local Media)**:
+  - Deepgram (`nova-3` WebSocket streaming), Groq Whisper (`whisper-large-v3-turbo`), ElevenLabs Scribe (`scribe_v1`), AssemblyAI (`universal-2`), DashScope (`paraformer-v2`), SiliconFlow SenseVoice (`FunAudioLLM/SenseVoiceSmall`), or local OpenAI-compatible `speaches` / `whisper.cpp`.
+
+---
+
+## 3. Verified Architecture Decisions (ADR Summary)
+
+- **ADR 0001 — Video-Only Scope & Background Video Filter**: Rejects muted looping decorative `<video>` elements on article pages and forbids bundling webpage reading features.
+- **ADR 0002 — Transcript Fingerprint & Hybrid VTT Fallback**: Keys local IndexedDB subtitle caches by transcript content fingerprint so revised subtitle tracks never return stale translations; gracefully handles mixed WebVTT files containing both word-level `<c>` timestamps and sentence-only cues without silently dropping plain sentences.
+- **ADR 0003 & 0004 — Seamless Cue Handoff & MV3 Sleep Resilience**: Maintains stream-clock continuity across cues and recovers native subtitle detection cleanly after MV3 Service Worker 30-second idle termination and SPA route transitions.
+- **ADR 0005 — Sustained Vocal Cadence, Internal Interlude Split, Ad Clock Isolation & `SEGMENT_VERSION = 3`**:
+  - Strips pure stage event tokens (`[拍手]`, `[音楽]`) and truncates prior cue windows at explicit `dDurationMs <= 20, aAppend = 1` clear points.
+  - Adapts token duration via local step windows (`CJK >= 420ms/char`, `Latin >= 620ms/word`) so sustained singing does not extinguish 2–3 seconds early while normal speech retains zero regression.
+  - Adds Japanese particle/auxiliary/geminate syntactic locks (`< 1150ms`) and `splitCuesOnInternalSilence` (`>= 2400ms`) to eliminate 10–20 second frozen captions across instrumental solos.
+  - Detects YouTube `.ad-showing` / `.ad-interrupting` ads to hide main subtitles, pause live ASR clock drift, and increment `epochId` upon returning to the main video.
+- **ADR 0006 — Self-Healing Tab Injection & YouTube SPA Detection**: Re-attaches subtitle hosts cleanly across YouTube client-side navigation and fullscreen transitions (`document.fullscreenElement`) without mounting overlays onto tall scroll containers.
+
+---
+
+## 4. Installation, Shortcuts & Verification
+
+### Prebuilt Package (Chrome 116+ / Edge 116+)
+1. Download `subflow-v1.0.5-chrome-mv3.zip` from https://github.com/nunupull/subflow/releases and extract.
+2. Open `chrome://extensions` or `edge://extensions`, enable Developer mode, click Load unpacked, and select the folder containing `manifest.json`.
+3. Configure LLM/ASR keys in Settings, or open the built-in offline demo page immediately without any API key.
+
+### Keyboard Shortcuts
+- `Alt + S`: Toggle subtitle visibility
+- `Alt + B`: Switch bilingual / target-only / source-only mode
+- `Alt + L`: Single-sentence loop
+- `Alt + [` / `Alt + ]`: Shift subtitle timing offset in `0.25s` increments
+- `Alt + Shift + S`: Start/stop live tab audio capture (`tabCapture`)
+- `Alt + R`: Regenerate bilingual subtitles
+
+### Build & Verify from Source (Node.js 22.12+ / 24 LTS)
+```bash
+git clone https://github.com/nunupull/subflow.git
+cd subflow
+npm ci
+npm run typecheck
+npm test
+npm run build
+node tests/e2e/verify.mjs
+npm run verify:release
+```
+
+---
+
+## 5. Bilingual FAQ & Data Boundaries
+
+- **Q: Does SubFlow bypass DRM, paywalls, or upload local videos to a remote server?**
+  A: No. SubFlow only reads standard loaded player tracks or user-authorized tab audio, resamples audio locally to `16 kHz` mono PCM, and sends requests solely to user-configured APIs or the loopback `127.0.0.1` helper.
+- **Q: How do I handle mixed-language titles where auto-detected audio language is wrong?**
+  A: Open the SubFlow popup on the video tab and manually specify the source speech language before starting live transcription.
+- **Q: 怎么把本地课程录像转成带时间轴的双语 SRT 或 Markdown 笔记？**
+  A: 点击扩展里的「本地音视频工作台」，拖入 `.mp4/.mkv/.mp3/.wav` 或已有 `.srt/.vtt` 文件，浏览器本地解码切分并直连你的 ASR/LLM 接口，完成后可一键导出 `SRT`、`VTT`、`ASS`、`TXT`、`Markdown` 或 `.aisub.json`。
+
+---
+
+## 6. Sibling Local-First Tools (nunupull.github.io)
+- Portfolio Hub: https://nunupull.github.io/ (Index: https://nunupull.github.io/llms.txt)
+- ContextFlow (Document-Aware Bilingual Web Reading & Local Wordbook): https://github.com/nunupull/contextflow
+- Foreign Press PDF (Two-Pass LaTeX Printable Bilingual Handouts): https://github.com/nunupull/foreign-press-pdf
+- OrthoScan (Offline Physical-Optics Document Scanner to ~34 KB MRC PDF): https://github.com/nunupull/ortho-scan
+- Cure (Local-First `node:sqlite` + Yjs Spatial Canvas & Manuscript Writer): https://github.com/nunupull/cure
+- Meteor Studio (32-Stage Web Audio PEQ & Loudness-Matched Blind Test): https://github.com/nunupull/meteor-studio

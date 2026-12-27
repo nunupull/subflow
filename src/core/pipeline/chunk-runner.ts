@@ -41,7 +41,7 @@ import {
   resolveHybridWordTokens,
 } from '../segmentation/cue-fallback';
 import { alignSegmentedTextToWords } from '../segmentation/diff-align';
-import { buildPauseHintedText, buildSegmentationMessages } from '../segmentation/llm-segmenter';
+import { buildPauseHintedText, buildSegmentationMessages, detectSustainedVocalStream } from '../segmentation/llm-segmenter';
 import { applyReadabilityPostProcess } from '../segmentation/readability';
 import { segmentWordsByRules } from '../segmentation/rule-segmenter';
 import {
@@ -317,7 +317,7 @@ async function tryFastLlmSegmentChunk(params: {
     throw new DOMException('Aborted', 'AbortError');
   }
 
-  const inputText = buildPauseHintedText(slot.tokens, params.enablePauseHints, 450);
+  const inputText = buildPauseHintedText(slot.tokens, params.enablePauseHints);
   if (!inputText) return null;
 
   const messages = buildSegmentationMessages({
@@ -328,7 +328,7 @@ async function tryFastLlmSegmentChunk(params: {
     cleanDisfluencies: params.cleanDisfluencies,
     homophoneCorrection: params.homophoneCorrection,
     glossaryTerms: params.glossaryTerms,
-    title: params.title,
+    title: params.title, lyricMode: detectSustainedVocalStream(slot.tokens, params.title),
     previousContext: params.previousContext,
   });
 

@@ -291,7 +291,7 @@ const HOST_RULES: ReadonlyArray<{
 
 // 音乐 / MV / 演唱会 / 歌词强特征（覆盖英/中/日/韩多语种歌手与现场舞台）
 const MUSIC_STRONG_TITLE_RE =
-  /(?:\b(?:Official\s+(?:Music\s+|Lyric\s+|Live\s+)?Video|Official\s+(?:Live\s+)?MV|Music\s+Video|Lyric\s+Video|Live\s+MV|Full\s+MV|M\/V|MV|THE\s+FIRST\s+TAKE|Tiny\s+Desk\s+Concert|Acoustic\s+Live|Live\s+Concert|World\s+Tour|Encore|Lyrics|Sing-?along|Soundtrack|OST)\b|歌ってみた|弾き語り|新曲|主題歌|作詞|作曲|歌詞|音楽|ライブ映像|武道館|불후의\s*명곡|불후의|뮤직비디오|뮤직|라이브|가사|노래|콘서트|인기가요|뮤직뱅크|음악중심|엠카운트다운|演唱会|音乐现场|歌词版|纯享版|音综)/i;
+  /(?:\b(?:Official\s+(?:Music\s+|Lyric\s+|Live\s+)?Video|Official\s+(?:Live\s+)?MV|Music\s+Video|Lyric\s+Video|Live\s+MV|Full\s+MV|M\/V|MV|THE\s+FIRST\s+TAKE|Tiny\s+Desk\s+Concert|Acoustic\s+Live|Live\s+Concert|World\s+Tour|Encore|Lyrics|Sing-?along|Soundtrack|OST|(?:Online\s+|Music\s+|Rock\s+)?Festival)\b|\bLIVE\b(?=.*(?:["「『]|Tour|Festival|Fes|Party|Stage|Session|映像|公演))|LIVE映像|ライブ映像|ライブ|フェス|歌ってみた|弾き語り|歌唱|新曲|主題歌|作詞|作曲|歌詞|音楽|武道館|불후의\s*명곡|불후의|뮤직비디오|뮤직|라이브|가사|노래|콘서트|인기가요|뮤직뱅크|음악중심|엠카운트다운|演唱会|音乐现场|歌词版|纯享版|音综)/i;
 
 const MUSIC_NOTE_SYMBOL_RE = /(?:[♪♫♬♩]|\[(?:Music|音楽|음악|歌声|♪)\])/i;
 

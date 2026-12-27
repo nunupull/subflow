@@ -14,7 +14,7 @@ import {
   measureSpeechWeight,
 } from '../utils/text';
 import { segmentWordsByRules } from './rule-segmenter';
-import { splitCuesOnInternalSilence } from './silence-split';
+import { isSlowVocalCue, splitCuesOnInternalSilence } from './silence-split';
 import { isTightSyntaxWordPair, normalizeSyntaxWord } from './syntax-guard';
 
 const LATIN_ORPHANS = new Set([
@@ -544,8 +544,13 @@ export function applyReadabilityPostProcess(
       const currDur = curr.endMs - curr.startMs;
       const combinedDur = curr.endMs - prev.startMs;
       const involvesLlm = prev.segmentedBy === 'llm' || curr.segmentedBy === 'llm';
+      const slowVocalMergeBlocked =
+        gap > 180 &&
+        combinedDur > 3800 &&
+        (isSlowVocalCue(prev, cjkMode) || isSlowVocalCue(curr, cjkMode));
       if (
         sameSpeaker &&
+        !slowVocalMergeBlocked &&
         gap <= (involvesLlm ? 250 : 350) &&
         combinedDur <= Math.min(5500, maxDurationMs)
       ) {
@@ -725,15 +730,20 @@ export function applyReadabilityPostProcess(
     if (gap >= minGapMs) continue;
 
     if (curr.endMs > next.startMs) {
-      const mid = Math.round((curr.endMs + next.startMs) / 2);
-      const halfGap = Math.floor(minGapMs / 2);
-      if (mid - halfGap >= curr.startMs + 250 && next.endMs >= mid + halfGap + 250) {
-        curr.endMs = mid - halfGap;
-        next.startMs = mid + halfGap;
+      // 入场发声时刻优先：优先裁剪前句尾部，绝不把下句起始时刻向后推迟造成歌词/人声滞后
+      if (next.startMs - minGapMs >= curr.startMs + 160) {
+        curr.endMs = next.startMs - minGapMs;
       } else {
-        curr.endMs = Math.max(curr.startMs + 150, next.startMs - minGapMs);
-        if (next.startMs < curr.endMs) next.startMs = curr.endMs;
-        if (next.endMs <= next.startMs) next.endMs = next.startMs + 150;
+        const mid = Math.round((curr.endMs + next.startMs) / 2);
+        const halfGap = Math.floor(minGapMs / 2);
+        if (mid - halfGap >= curr.startMs + 250 && next.endMs >= mid + halfGap + 250) {
+          curr.endMs = mid - halfGap;
+          next.startMs = mid + halfGap;
+        } else {
+          curr.endMs = Math.max(curr.startMs + 150, next.startMs - minGapMs);
+          if (next.startMs < curr.endMs) next.startMs = curr.endMs;
+          if (next.endMs <= next.startMs) next.endMs = next.startMs + 150;
+        }
       }
     } else {
       // 0 <= gap < minGapMs：轻度收缩前句尾部

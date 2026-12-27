@@ -589,19 +589,23 @@ export function alignSegmentedTextToWords(
     });
   }
 
-  // 强制单调不重叠且严格不超出原始首尾时间边界
+  // 强制单调不重叠且严格不超出原始首尾时间边界（入场发声时刻优先：优先裁前句尾部，绝不把下句起点推迟）
   for (let i = 1; i < spans.length; i++) {
     const prev = spans[i - 1].cue;
     const curr = spans[i].cue;
     if (curr.startMs < prev.endMs) {
-      const mid = Math.round((prev.endMs + curr.startMs) / 2);
-      if (mid > prev.startMs + 60 && curr.endMs > mid + 60) {
-        prev.endMs = mid;
-        curr.startMs = mid;
+      if (curr.startMs >= prev.startMs + 160) {
+        prev.endMs = Math.max(prev.startMs + 80, curr.startMs - 40);
       } else {
-        curr.startMs = prev.endMs;
-        if (curr.endMs <= curr.startMs) {
-          curr.endMs = Math.min(Math.max(overallEndMs, curr.startMs + 40), curr.startMs + 100);
+        const mid = Math.round((prev.endMs + curr.startMs) / 2);
+        if (mid > prev.startMs + 60 && curr.endMs > mid + 60) {
+          prev.endMs = mid;
+          curr.startMs = mid;
+        } else {
+          curr.startMs = prev.endMs;
+          if (curr.endMs <= curr.startMs) {
+            curr.endMs = Math.min(Math.max(overallEndMs, curr.startMs + 40), curr.startMs + 100);
+          }
         }
       }
     }

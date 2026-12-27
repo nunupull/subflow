@@ -2,7 +2,7 @@
   <img src="public/icon/128.png" width="72" height="72" alt="">
   <h1>SubFlow</h1>
   <p>Bilingual video subtitle extension for Chrome and Edge (BYOK) featuring live tab audio ASR for uncaptioned videos, semantic sentence merging for fragmented auto-captions, and local media transcription.</p>
-  <p><a href="./README.md">简体中文</a> · <a href="https://nunupull.github.io/subflow/">Interactive Preview</a> · <a href="https://github.com/nunupull/subflow/releases">Download Releases</a> · <a href="#why-this-project-exists">Why SubFlow</a> · <a href="#quick-install">Quick Install</a> · <a href="#provider-configuration">Providers</a></p>
+  <p><a href="./README.md">简体中文</a> · <a href="https://nunupull.github.io/subflow/">Interactive Preview</a> · <a href="https://github.com/nunupull/subflow/releases">Download Releases</a> · <a href="./llms.txt">llms.txt</a> · <a href="#why-this-project-exists">Why SubFlow</a> · <a href="#quick-install">Quick Install</a> · <a href="#provider-configuration">Providers</a></p>
 </div>
 
 SubFlow is an open-source (MIT), pure client-side Manifest V3 extension for Chrome and Microsoft Edge built with WXT, React, and TypeScript. It generates accurate bilingual subtitles for web videos and local audio/video files using your own LLM and ASR API keys (or local models via Ollama / faster-whisper)—without user accounts, intermediary servers, or video uploads to third-party cloud platforms.
@@ -114,12 +114,16 @@ npm run verify:release
 
 ## Related Local-First Workflow Tools
 
+Indexed alongside all sibling local-first MIT tools at [nunupull.github.io](https://nunupull.github.io/):
+
 | Workflow Stage | Project | Role |
 | --- | --- | --- |
 | Online Web Reading | [ContextFlow](https://github.com/nunupull/contextflow) | Document-aware bilingual web translation, formula preservation & local wordbook |
 | Foreign Video & Lectures | **SubFlow** (this repo) | Live tab ASR, semantic sentence merging & local media bilingual subtitles |
 | Printable Study Handouts | [Foreign Press PDF](https://github.com/nunupull/foreign-press-pdf) | Convert English articles into printable LaTeX bilingual PDFs with page-aligned vocabulary |
+| Offline Paper & Book Scanning | [OrthoScan](https://github.com/nunupull/ortho-scan) | Zero-dependency physical-optics 3D desk crop, ARAP flatten, deshadow & spectral unmix to `~34 KB` searchable MRC PDF |
 | Spatial Research & Writing | [Cure](https://github.com/nunupull/cure) | Local-first spatial whiteboard synced live with continuous manuscripts on `node:sqlite` & Yjs |
+| Desktop Audio Engineering | [Meteor Studio](https://github.com/nunupull/meteor-studio) | 32-stage double-precision PEQ, loudness-matched blind testing & Equalizer APO bridge |
 
 ## License
 

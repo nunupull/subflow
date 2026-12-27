@@ -534,7 +534,18 @@ const TIGHT_JA_HEAD_TOKENS = new Set([
 
 const JA_PREV_CHAR_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/;
 const JA_BOUND_SILENCE_EXEMPT_MS = 1150;
+const JA_COMPOUND_SILENCE_EXEMPT_MS = 1350;
 const JA_SOKUON_TAIL_RE = /[っッ]$/;
+
+// 高频日语四字熟语与固定复合词（防止 YouTube 滚动事件边界将其拆成 0.7s 单半词闪烁）
+const TIGHT_JA_COMPOUND_PAIRS: ReadonlyArray<readonly [string, string]> = [
+  ['一生', '懸命'],
+  ['隣り', '合い'],
+  ['巡り', '会え'],
+  ['巡り', '逢え'],
+  ['仕方が', 'ない'],
+  ['仕方', 'ない'],
+];
 
 /** 规范化单个英文词（统一弯撇号为 ASCII `'`，剥离首尾标点并转小写） */
 export function normalizeSyntaxWord(raw: string): string {
@@ -589,6 +600,15 @@ export function isTightSyntaxWordPair(
     if (!prevTrim || !nextTrim) return false;
     const lastCh = prevTrim[prevTrim.length - 1];
     const firstCh = nextTrim[0];
+    // 日语高频固定复合词（如「一生|懸命」「仕方が|ない」）在 < 1350ms 滚动切分下保持一体
+    if (
+      gapMs < JA_COMPOUND_SILENCE_EXEMPT_MS &&
+      TIGHT_JA_COMPOUND_PAIRS.some(
+        ([left, right]) => prevTrim.endsWith(left) && nextTrim.startsWith(right),
+      )
+    ) {
+      return true;
+    }
     // 日语促音尾（撮っ|て、とっ|て）与黏着助词/助动词在 < 1150ms 连续发声内禁止中劈
     if (gapMs < JA_BOUND_SILENCE_EXEMPT_MS && JA_PREV_CHAR_RE.test(lastCh)) {
       if (JA_SOKUON_TAIL_RE.test(prevTrim)) return true;

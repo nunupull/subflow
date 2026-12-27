@@ -3,14 +3,32 @@
 import type { SegmentedCue, WordToken } from '../../shared/types';
 import { joinTokensText, measureSpeechWeight } from '../utils/text';
 import { extractNormalizedAtoms } from './diff-atoms';
+import { isTightSyntaxWordPair } from './syntax-guard';
 
 const DEFAULT_HARD_INTERNAL_GAP_MS = 2400;
+const VOCAL_INTERNAL_GAP_MS = 1150;
+const CARRYOVER_OUTLIER_GAP_MS = 1050;
 
-/** 仅由孤立日语/中文黏着语素（如词尾「た」「て」「の」「了」）构成的残尾，跨长间奏时吸附到主发声侧 */
+/** 仅由孤立日语/中文黏着语素（如词尾「た」「て」「の」「ね」「了」）构成的残尾，跨停顿时吸附到主发声侧 */
 const BOUND_OUTLIER_RE = /^(?:た|だ|て|で|の|に|が|を|も|は|な|ね|よ|わ|か|り|っ|ッ|了|的|地|得|着|过)$/u;
 
 function countChars(text: string): number {
   return Array.from(text.trim()).length;
+}
+
+/** 检测单条带词级时间戳的字幕是否处于慢速歌唱/抒情节奏（需按单乐句停顿防提前剧透） */
+export function isSlowVocalCue(cue: SegmentedCue, cjkMode: boolean): boolean {
+  if (!cue.words || cue.words.length < 4) return false;
+  const spanSec = (cue.endMs - cue.startMs) / 1000;
+  let durSum = 0;
+  for (let i = 0; i < cue.words.length; i++) {
+    durSum += Math.max(0, cue.words[i].endMs - cue.words[i].startMs);
+  }
+  const avgWordDurMs = durSum / cue.words.length;
+  if (avgWordDurMs >= 360) return true;
+  if (spanSec < 2.2) return false;
+  const totalUnits = cjkMode ? countChars(joinTokensText(cue.words)) : cue.words.length;
+  return totalUnits / spanSec <= (cjkMode ? 4.6 : 1.75);
 }
 
 /**
@@ -104,21 +122,84 @@ function splitOneCueOnSilence(
   cue: SegmentedCue,
   cjkMode: boolean,
   hardInternalGapMs: number,
+  adaptiveVocal: boolean,
   depth = 0,
 ): SegmentedCue[] {
-  if (depth >= 4 || !cue.words || cue.words.length < 2) {
+  if (depth >= 5 || !cue.words || cue.words.length < 2) {
     return [cue];
   }
 
   const words = cue.words;
+
+  // 1. 优先收口 YouTube 滚动 ASR 跨句滞后粘连的单字尾/首助词（如「ごめん」+ 1.74s +「ね」），
+  //    保留 cue.text 完整语义但剥离滞后孤词时间戳，防止拖长本句并推迟下句入场
+  const lastWord = words[words.length - 1];
+  const prevLastWord = words[words.length - 2];
+  const tailGap = lastWord.startMs - prevLastWord.endMs;
+  const tailTrim = lastWord.text.trim();
+  if (
+    tailGap >= CARRYOVER_OUTLIER_GAP_MS &&
+    countChars(tailTrim) <= 1 &&
+    BOUND_OUTLIER_RE.test(tailTrim) &&
+    countChars(joinTokensText(words.slice(0, -1))) >= 2
+  ) {
+    const trimmedWords = words.slice(0, -1);
+    const clampedEnd = Math.max(cue.startMs + 120, trimmedWords[trimmedWords.length - 1].endMs);
+    return splitOneCueOnSilence(
+      { ...cue, endMs: clampedEnd, words: trimmedWords },
+      cjkMode,
+      hardInternalGapMs,
+      adaptiveVocal,
+      depth + 1,
+    );
+  }
+
+  const firstWord = words[0];
+  const secondWord = words[1];
+  const headGap = secondWord.startMs - firstWord.endMs;
+  const headTrim = firstWord.text.trim();
+  if (
+    headGap >= CARRYOVER_OUTLIER_GAP_MS &&
+    countChars(headTrim) <= 1 &&
+    BOUND_OUTLIER_RE.test(headTrim) &&
+    countChars(joinTokensText(words.slice(1))) >= 2
+  ) {
+    const trimmedWords = words.slice(1);
+    const clampedStart = Math.min(cue.endMs - 120, trimmedWords[0].startMs);
+    return splitOneCueOnSilence(
+      { ...cue, startMs: clampedStart, words: trimmedWords },
+      cjkMode,
+      hardInternalGapMs,
+      adaptiveVocal,
+      depth + 1,
+    );
+  }
+
+  const effectiveGapThreshold =
+    adaptiveVocal && isSlowVocalCue(cue, cjkMode)
+      ? Math.min(hardInternalGapMs, VOCAL_INTERNAL_GAP_MS)
+      : hardInternalGapMs;
+
   let largestGap = -1;
   let splitIdx = -1;
   for (let i = 1; i < words.length; i++) {
     const gap = words[i].startMs - words[i - 1].endMs;
-    if (gap >= hardInternalGapMs && gap > largestGap) {
-      largestGap = gap;
-      splitIdx = i;
+    if (gap < effectiveGapThreshold || gap <= largestGap) continue;
+    if (gap < hardInternalGapMs) {
+      const prevPrev = i >= 2 ? words[i - 2].text : undefined;
+      if (isTightSyntaxWordPair(words[i - 1].text, words[i].text, prevPrev, cjkMode, gap)) {
+        continue;
+      }
+      if (cjkMode) {
+        const lChars = countChars(joinTokensText(words.slice(0, i)));
+        const rChars = countChars(joinTokensText(words.slice(i)));
+        if (lChars < 3 || rChars < 3) continue;
+      } else if (i < 2 || words.length - i < 2) {
+        continue;
+      }
     }
+    largestGap = gap;
+    splitIdx = i;
   }
 
   if (splitIdx < 1) {
@@ -143,6 +224,7 @@ function splitOneCueOnSilence(
       },
       cjkMode,
       hardInternalGapMs,
+      adaptiveVocal,
       depth + 1,
     );
   }
@@ -156,6 +238,7 @@ function splitOneCueOnSilence(
       },
       cjkMode,
       hardInternalGapMs,
+      adaptiveVocal,
       depth + 1,
     );
   }
@@ -204,22 +287,23 @@ function splitOneCueOnSilence(
   };
 
   return [
-    ...splitOneCueOnSilence(firstHalf, cjkMode, hardInternalGapMs, depth + 1),
-    ...splitOneCueOnSilence(secondHalf, cjkMode, hardInternalGapMs, depth + 1),
+    ...splitOneCueOnSilence(firstHalf, cjkMode, hardInternalGapMs, adaptiveVocal, depth + 1),
+    ...splitOneCueOnSilence(secondHalf, cjkMode, hardInternalGapMs, adaptiveVocal, depth + 1),
   ];
 }
 
 /**
- * 扫描所有带词级时间戳的字幕，拆开跨越 >= 2.4s 句内静音/器乐间奏的粘连句，彻底消除长间奏字幕冻结。
+ * 扫描所有带词级时间戳的字幕，拆开跨越长静音/乐句间奏的粘连句，并收口滞后单字助词，消除长间奏冻结与提前剧透。
  */
 export function splitCuesOnInternalSilence(
   cues: ReadonlyArray<SegmentedCue>,
   cjkMode: boolean,
   hardInternalGapMs = DEFAULT_HARD_INTERNAL_GAP_MS,
 ): SegmentedCue[] {
+  const adaptiveVocal = hardInternalGapMs === DEFAULT_HARD_INTERNAL_GAP_MS;
   const out: SegmentedCue[] = [];
   for (const cue of cues) {
-    out.push(...splitOneCueOnSilence(cue, cjkMode, hardInternalGapMs, 0));
+    out.push(...splitOneCueOnSilence(cue, cjkMode, hardInternalGapMs, adaptiveVocal, 0));
   }
   return out;
 }
